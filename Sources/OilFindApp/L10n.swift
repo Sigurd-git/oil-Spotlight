@@ -384,6 +384,8 @@ enum L10n {
         "ctx.searchInFolder": ("在此文件夹内搜索", "Search in This Folder"),
         "search.recentQueries": ("最近搜索", "Recent Searches"),
         "search.clearRecentQueries": ("清空最近搜索", "Clear Recent Searches"),
+        "settings.recentQueries": ("保存最近搜索", "Save Recent Searches"),
+        "settings.recentQueriesHint": ("在本机以明文保存最多 10 条搜索词。关闭后清空历史。", "Store up to 10 search queries in plain text on this Mac. Turning this off clears the history."),
         "settings.title": ("Oil Find 设置", "Oil Find Settings"),
         "settings.general": ("通用", "General"),
         "settings.language": ("语言", "Language"),

@@ -19,6 +19,9 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
     private var snapshotNoAccess = false
     private let snapshot: Bool
     private let preferences: UserDefaults
+    private let recentQueries: RecentQueries
+    private var clipboardQuery: String?
+    private var clearedRecentQuery: String?
     private let clock: () -> Date
     private var hiddenAt: Date?
     let applications: ApplicationCatalog
@@ -131,6 +134,7 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
          pasteController: ClipboardPasteController? = nil) {
         self.snapshot = snapshot
         self.preferences = preferences
+        self.recentQueries = RecentQueries(defaults: preferences)
         self.clock = clock
         applications = ApplicationCatalog(snapshot: snapshot)
         self.clipboard = clipboard ?? ClipboardHistory(snapshot: snapshot)
@@ -180,8 +184,13 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
             guard let self else { return }; self.setBrowsing(false); self.searchField.text = example; self.toggleSyntax(false); self.searchField.focus(); self.startSearch()
         }
         searchField.onSelectionChange = { [weak self] in self?.refreshDiagnostics() }
-        searchField.onChange = { [weak self] in self?.setBrowsing(false); self?.startSearch() }
+        searchField.onChange = { [weak self] in
+            self?.clearedRecentQuery = nil
+            self?.setBrowsing(false); self?.startSearch()
+        }
         searchField.onClear = { [weak self] in self?.recordCurrentQuery() }
+        searchField.onRecent = { [weak self] in self?.showRecentQueries() }
+        refreshRecentQueries()
         searchField.onKey = { [weak self] event in self?.handleKey(event) ?? false }
         filters.onChange = { [weak self] in self?.requestedScope = .files; self?.scopes.scope = .files; self?.refreshAdditionalFilter(); self?.view.needsLayout = true; self?.searchField.focus(); self?.startSearch() }
         filters.onSortChange = { [weak self] in
@@ -286,6 +295,7 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
             searchField.text = ""
         }
         hiddenAt = nil
+        refreshRecentQueries()
         setBrowsing(false)
         additionalSearchProvider?.visibilityChanged(true)
         supplementaryProvider?.userActivity(visible: true, typing: false)
@@ -333,7 +343,9 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
         if effective != scopes.scope {
             scopes.scope = effective; view.needsLayout = true
             refreshAdditionalFilter()
+            refreshRecentQueries()
         }
+        if effective == .clipboard, !composing { clipboardQuery = searchField.text }
         var options = filters.options
         if scopes.scope == .all { options.kind = nil }
         if !snapshot { options.pinyin = UserDefaults.standard.bool(forKey: "pinyinEnabled") }
@@ -366,6 +378,7 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
         requestedScope = scope
         scopes.scope = scope; quickLook.close(); clipboardPreview?.close(); view.needsLayout = true
         refreshAdditionalFilter()
+        refreshRecentQueries()
         searchField.focus(); startSearch()
     }
     private func refreshSources() {
@@ -540,10 +553,10 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let command = flags.contains(.command), option = flags.contains(.option)
         if searchField.editor.hasMarkedText() { return false }
-        if event.keyCode == 51 && flags.intersection([.command, .control, .option, .shift]) == .command {
+        let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
+        if (event.keyCode == 51 || key == "k") && flags.intersection([.command, .control, .option, .shift]) == .command {
             searchField.clearText(); return true
         }
-        let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
         // A nonactivating panel has no Edit menu to dispatch text shortcuts.
         if flags.intersection([.command, .control, .option, .shift]) == .command,
            let editor = searchField.input.currentEditor() {
@@ -580,8 +593,6 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
         guard command else { return false }
         switch key {
         case "y": previewSelected(); return true
-        case "k" where flags.intersection([.control, .option, .shift]).isEmpty:
-            searchField.clearText(); return true
         case "c":
             if option { copyName(); return true }
             if searchField.input.currentEditor()?.selectedRange.length ?? 0 > 0 { return false }
@@ -765,35 +776,47 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
             if i == 7 { item.isEnabled = results.selectedItem?.source.isOnline == true }
             menu.addItem(item)
         }
-        if results.selectedItem?.kind == 1 {
+        if resultIsCurrent, let folder = results.selectedItem, folder.kind == 1,
+           folder.source.isOnline, !folder.path.contains("\"") {
             let item = NSMenuItem(title: L10n.text("ctx.searchInFolder"), action: #selector(searchInFolderAction(_:)), keyEquivalent: "")
-            item.target = self; item.isEnabled = results.selectedItem?.source.isOnline == true && results.selectedItem?.path.contains("\"") == false
+            item.target = self
             menu.insertItem(item, at: 2)
         }
         return menu
     }
     @objc private func searchInFolderAction(_ sender: NSMenuItem) { searchInSelectedFolder() }
     private func searchInSelectedFolder() {
-        guard stateView == nil, let item = results.selectedItem, item.kind == 1,
-              !item.path.contains("\""), allowOnlineAction() else { return }
+        guard stateView == nil, resultIsCurrent, !searchField.editor.hasMarkedText(),
+              let item = results.selectedItem, item.kind == 1, !item.path.contains("\""), allowOnlineAction() else { return }
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: item.path, isDirectory: &isDirectory), isDirectory.boolValue else { NSSound.beep(); return }
         recordCurrentQuery()
-        searchField.text = "path:\"\(item.path)/\""
+        requestedScope = .files
+        let folderPath = item.path.hasSuffix("/") ? item.path : item.path + "/"
+        searchField.text = "path:\"\(folderPath)\""
         setBrowsing(false); searchField.focus(selectAll: true); startSearch()
     }
+    private func refreshRecentQueries() {
+        searchField.hasRecentQueries = !snapshot && scopes.scope != .clipboard && !recentQueries.entries.isEmpty
+    }
     private func recordCurrentQuery() {
-        guard !snapshot else { return }
-        recentQueries.add(searchField.text)
-        searchField.hasRecentQueries = !recentQueries.entries.isEmpty
+        guard !snapshot, recentQueries.isEnabled, scopes.scope != .clipboard, !searchField.editor.hasMarkedText() else { return }
+        if case .clipboard? = results.selectedLauncherRow { return }
+        let query = searchField.text
+        guard query != clipboardQuery, query != clearedRecentQuery else { return }
+        recentQueries.add(query)
+        refreshRecentQueries()
     }
     private func showRecentQueries() {
-        guard !recentQueries.entries.isEmpty else { return }
+        guard searchField.hasRecentQueries, !searchField.editor.hasMarkedText() else { return }
         recentMenu().popUp(positioning: nil, at: NSPoint(x: searchField.bounds.width - 72, y: searchField.bounds.maxY), in: searchField)
     }
     func recentMenu() -> NSMenu {
         let menu = NSMenu(); menu.delegate = self
-        for query in recentQueries.entries {
+        guard !snapshot, scopes.scope != .clipboard else { return menu }
+        let entries = recentQueries.entries
+        guard !entries.isEmpty else { return menu }
+        for query in entries {
             let item = NSMenuItem(title: query, action: #selector(reuseRecentQuery(_:)), keyEquivalent: "")
             item.target = self; item.representedObject = query; menu.addItem(item)
         }
@@ -803,12 +826,17 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
         return menu
     }
     @objc private func reuseRecentQuery(_ item: NSMenuItem) {
-        guard let query = item.representedObject as? String else { return }
+        guard !snapshot, scopes.scope != .clipboard, !searchField.editor.hasMarkedText(),
+              let query = item.representedObject as? String, recentQueries.entries.contains(query) else { return }
         recentQueries.add(query)
+        requestedScope = .all
         searchField.text = query; setBrowsing(false); searchField.focus(selectAll: true); startSearch()
     }
     @objc private func clearRecentQueries(_ item: NSMenuItem) {
-        recentQueries.clear(); searchField.hasRecentQueries = false
+        guard !snapshot else { return }
+        recentQueries.clear()
+        clearedRecentQuery = searchField.text
+        refreshRecentQueries()
     }
     @objc private func contextAction(_ item: NSMenuItem) {
         switch item.tag {
@@ -883,7 +911,7 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
     private func previewSelected() {
         guard stateView == nil, resultIsCurrent else { return }
         guard case .clipboard(let entry)? = results.selectedLauncherRow else {
-            if allowOnlineAction() { quickLook.toggle() }; return
+            if allowOnlineAction() { recordCurrentQuery(); quickLook.toggle() }; return
         }
         if clipboardPreview?.isVisible == true { clipboardPreview?.close(); return }
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 620, height: 380), styleMask: [.titled, .closable, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -902,6 +930,7 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
         text.textContainerInset = NSSize(width: 16, height: 16); text.autoresizingMask = [.width]; scroll.documentView = text
         panel.contentView = scroll; panel.center(); panel.orderFrontRegardless(); clipboardPreview = panel
     }
+    func panelWillHide() { recordCurrentQuery() }
     func panelDidHide() {
         hiddenAt = clock()
         additionalSearchProvider?.visibilityChanged(false)

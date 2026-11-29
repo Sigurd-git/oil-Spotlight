@@ -35,7 +35,7 @@ export const keyboardRows: Record<Language, [string, string][]> = {
     ['Return', '执行结果：打开、复制计算结果，或粘贴剪贴板条目'], ['⌘Return', '文件：在访达中显示'],
     ['⌘Y', '文件：Quick Look；剪贴板：预览文本或图片'], ['⌘C', '优先复制选中文字，否则复制当前结果的路径、文本或网址；剪贴板图片和文件组可恢复为可用的剪贴板内容'],
     ['⌥⌘C', '文件：拷贝名称'], ['⌘⌫', '清空整个搜索框；文件和剪贴板记录的删除使用右键菜单'],
-    ['Tab', '在文件范围内切换文件类型'], ['⌘/', '语法速查'],
+    ['⌘K', '清空搜索框并继续输入'], ['Tab', '在文件范围内切换文件类型'], ['⌘/', '语法速查'],
   ],
   en: [
     ['⌘Space', 'Open search (default)'], ['⇧⌘F', 'Temporary fallback if ⌘Space cannot register'],
@@ -43,6 +43,6 @@ export const keyboardRows: Record<Language, [string, string][]> = {
     ['Return', 'Execute the result: open, copy a calculation, or paste a clipboard entry'], ['⌘Return', 'Files: show in Finder'],
     ['⌘Y', 'Files: Quick Look; clipboard: preview text or image'], ['⌘C', "Copy selected query text first, otherwise the result's path, text or URL; clipboard images and file groups restore usable clipboard representations"],
     ['⌥⌘C', 'Files: copy name'], ['⌘⌫', 'Clear the entire search field; use the context menu to delete files or clipboard entries'],
-    ['Tab', 'Cycle file types in the Files scope'], ['⌘/', 'Syntax reference'],
+    ['⌘K', 'Clear the search field and keep typing'], ['Tab', 'Cycle file types in the Files scope'], ['⌘/', 'Syntax reference'],
   ],
 };

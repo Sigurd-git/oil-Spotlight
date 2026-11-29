@@ -17,6 +17,7 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var language: AppLanguage
     @Published var launchAtLogin: Bool
     @Published private(set) var showMenuBarItem: Bool
+    @Published private(set) var recentQueriesEnabled: Bool
     let topics: AITopicManager
     let update: UpdateManager
     let clipboard: ClipboardHistory
@@ -82,6 +83,7 @@ final class SettingsModel: ObservableObject {
         self.capture = capture ?? CaptureSettingsModel(defaults: preferences, snapshot: snapshot)
         launchAtLogin = snapshot ? false : SMAppService.mainApp.status == .enabled
         showMenuBarItem = preferences.object(forKey: "showMenuBarItem") as? Bool ?? true
+        recentQueriesEnabled = !snapshot && RecentQueries(defaults: preferences).isEnabled
         if !snapshot { SettingsPreferences.register() }
         let defaults = UserDefaults.standard
         indexDependencyDirs = !snapshot && defaults.bool(forKey: "indexDependencyDirs")
@@ -188,6 +190,10 @@ final class SettingsModel: ObservableObject {
         showMenuBarItem = enabled
         preferences.set(enabled, forKey: "showMenuBarItem")
         onMenuBarItemChange?(enabled)
+    }
+    func setRecentQueriesEnabled(_ enabled: Bool) {
+        recentQueriesEnabled = enabled
+        if !snapshot { RecentQueries(defaults: preferences).setEnabled(enabled) }
     }
     func setPreviewWithSpace(_ enabled: Bool) {
         previewWithSpace = enabled
@@ -425,6 +431,10 @@ private struct SettingsForm: View {
                 if let error = model.loginError { hint(error).foregroundStyle(.red) }
             }
             VStack(alignment: .leading, spacing: 5) {
+                Toggle(L10n.text("settings.showMenuBarItem"), isOn: Binding(get: { model.showMenuBarItem }, set: model.setShowMenuBarItem))
+                hint(L10n.text("settings.showMenuBarItemHint"))
+            }
+            VStack(alignment: .leading, spacing: 5) {
                 HStack {
                     Text(L10n.text("settings.shortcut")); Spacer()
                     ShortcutRecorder(model: model).frame(width: 120, height: 24)
@@ -464,6 +474,10 @@ private struct SettingsForm: View {
                     }
                 }
                 hint(L10n.text("settings.queryExpiryHint"))
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                Toggle(L10n.text("settings.recentQueries"), isOn: Binding(get: { model.recentQueriesEnabled }, set: model.setRecentQueriesEnabled))
+                hint(L10n.text("settings.recentQueriesHint"))
             }
             VStack(alignment: .leading, spacing: 5) {
                 Toggle(L10n.text("settings.previewSpace"), isOn: Binding(get: { model.previewWithSpace }, set: model.setPreviewWithSpace))

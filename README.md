@@ -10,6 +10,8 @@ This repository is a public fork of [upstream Oil Find](https://github.com/oil-o
 
 Oil Find is a native macOS search panel. Press ⌘Space by default. If that shortcut cannot register because of Spotlight, the app temporarily tries ⇧⌘F and provides a Spotlight settings link, directions and retry in Settings. You can also turn off the Spotlight search shortcut in System Settings → Keyboard → Keyboard Shortcuts → Spotlight. Upgrades preserve an existing custom shortcut.
 
+Use Settings → General → **Show in Menu Bar** to hide the menu bar icon. To show it again, open the search panel with the global shortcut or reopen Oil Find and choose Settings in the panel.
+
 All file-name search features are in the free, open-source version. External drives are searchable while connected; after you unplug one, its files are no longer searchable in the free version. Searching unplugged drives and image or document contents is part of the separate paid upstream [Oil Find Pro](#oil-find-pro) add-on. Unified search, clipboard history and Spotlight shortcut handling are part of this fork's macOS app.
 
 ## Why it's fast
@@ -73,7 +75,8 @@ Screenshot history is independent of clipboard history: encrypted defaults of **
 | `readme !node_modules` | Contains readme, not inside node_modules |
 | `*.png` | Wildcards match the whole name |
 | `~/Desktop/ png` | Only under the Desktop |
-| `ext:pdf;docx` | By extension |
+| `ext:pdf;docx`, `ext:pdf,docx` | By extension. Separate multiple extensions with a semicolon or comma. |
+| `noext:` | Files without an extension, such as `Makefile` or `.env` |
 | `kind:image` | By kind: folder, app, doc, image, video, audio, code, archive |
 | `file:`, `folder:` | Files only, or folders only |
 | `size:>10mb`, `size:1mb..5mb` | By size |
@@ -96,10 +99,13 @@ You can paste paths straight from a terminal or editor: `file://` URLs, quoted o
 | <kbd>⌘</kbd><kbd>C</kbd> | Copy selected query text first, otherwise the result's path, text or URL; clipboard images and file groups restore usable clipboard representations |
 | <kbd>⌥</kbd><kbd>⌘</kbd><kbd>C</kbd> | Files: copy name |
 | <kbd>⌘</kbd><kbd>⌫</kbd> | Clear the entire search field; use the context menu to delete files or clipboard entries |
+| <kbd>⌘</kbd><kbd>K</kbd> | Clear the search field and keep typing |
 | <kbd>Tab</kbd> | Cycle file types in the Files scope |
 | <kbd>⌘</kbd><kbd>/</kbd> | Syntax reference |
 
-You can also drag results into other apps.
+You can also drag results into other apps. Right-click a folder and choose **Search in This Folder** to search inside it.
+
+Turn on **Save Recent Searches** in Settings → Search to reuse up to 10 queries. The clock button in the search field opens the list and lets you clear it.
 
 ## Oil Find Pro
 
@@ -160,6 +166,7 @@ Before submitting a PR, run `scripts/verify-release-app.sh "build/Oil Find.app"`
 ## Privacy
 
 - The file-search engine reads file names, sizes and modification dates only, never file contents; its index stays on your Mac in `~/Library/Application Support/Oil Find/`. Pro image and document processing also stays on your Mac.
+- Recent Searches is off by default. When enabled, up to 10 queries are saved in plain text in local app preferences. Clipboard-scope searches and searches submitted on a clipboard result are excluded. Turning the setting off clears the list.
 - Clipboard history is off by default. When enabled, it saves eligible text, links, supported clipboard images and local file/folder path references, encrypted locally and protected with Keychain. Images retain their original encoded bytes and are not OCR-processed or sent over the network; Finder image-file copies remain path references. File references store paths without reading contents or backing up files. You can pause, clear or exclude source apps; upgrades preserve your enabled state and preferences.
 - The source app is estimated from the frontmost app at copy time, so not every sensitive item can be identified. If the key is unavailable or history is damaged, the original file is preserved, an error is shown and new entries stay in memory.
 - Web search defaults to DuckDuckGo, with Google and Bing as options. A normal query can offer a web-search result, or use `web:` to request one explicitly. The search engine opens only when you execute that result; typing does not send queries.

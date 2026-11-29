@@ -135,6 +135,7 @@ final class SearchPanel: NSPanel {
         }
         fade = WindowFade(window: self, target: 0, duration: Theme.Motion.reduced ? Theme.Motion.reducedFade : Theme.Motion.panelOut, curve: .easeIn) { [weak self] in
             guard let self, self.hiding, self.animationGeneration == token else { return }
+            self.searchController.panelWillHide()
             self.orderOut(nil); self.searchController.panelDidHide(); self.hiding = false
             let callbacks = self.hideCompletions; self.hideCompletions.removeAll()
             callbacks.forEach { $0() }

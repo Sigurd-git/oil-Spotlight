@@ -10,6 +10,15 @@ final class DailySearchActionsTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let recent = RecentQueries(defaults: defaults)
+        XCTAssertFalse(recent.isEnabled)
+        recent.add("disabled search")
+        XCTAssertNil(defaults.object(forKey: "recentSearches"))
+        defaults.set(["old upstream history"], forKey: "recentSearches")
+        XCTAssertTrue(recent.entries.isEmpty)
+        let settings = SettingsModel(preferences: defaults, clipboard: ClipboardHistory(snapshot: true))
+        settings.setRecentQueriesEnabled(true)
+        XCTAssertTrue(recent.isEnabled)
+        XCTAssertTrue(recent.entries.isEmpty)
         recent.add("  first  ")
         for number in 0..<11 { recent.add("query \(number)") }
         XCTAssertEqual(recent.entries.count, 10)
@@ -22,7 +31,7 @@ final class DailySearchActionsTests: XCTestCase {
         recent.clear()
         XCTAssertTrue(recent.entries.isEmpty)
 
-        let controller = SearchViewController(snapshot: false, preferences: defaults)
+        let controller = SearchViewController(snapshot: false, preferences: defaults, clipboard: ClipboardHistory(snapshot: true))
         _ = controller.view
         controller.searchField.text = "  report  "
         controller.searchField.clearText()
@@ -31,6 +40,10 @@ final class DailySearchActionsTests: XCTestCase {
         let snapshotController = SearchViewController(snapshot: true, preferences: defaults)
         _ = snapshotController.view
         XCTAssertFalse(snapshotController.searchField.hasRecentQueries)
+        XCTAssertTrue(snapshotController.recentMenu().items.isEmpty)
+        snapshotController.searchField.text = "snapshot fixture"
+        snapshotController.searchField.clearText()
+        XCTAssertEqual(recent.entries, ["report"])
         XCTAssertEqual(controller.searchField.text, "")
         let menu = controller.recentMenu()
         let reuse = try XCTUnwrap(menu.items.first)
@@ -41,6 +54,42 @@ final class DailySearchActionsTests: XCTestCase {
         XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(clear.action), to: clear.target, from: clear))
         XCTAssertTrue(recent.entries.isEmpty)
         XCTAssertFalse(controller.searchField.hasRecentQueries)
+        controller.panelWillHide()
+        XCTAssertTrue(recent.entries.isEmpty, "Closing the panel must not restore a just-cleared query")
+        recent.add("another query")
+        settings.setRecentQueriesEnabled(false)
+        XCTAssertFalse(recent.isEnabled)
+        XCTAssertNil(defaults.object(forKey: "recentSearches"))
+    }
+
+    func testClipboardAndMarkedQueriesAreExcludedFromHistory() throws {
+        _ = NSApplication.shared
+        let suite = "OilFindRecentPrivacy-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let recent = RecentQueries(defaults: defaults)
+        recent.setEnabled(true)
+        recent.add("ordinary search")
+        let controller = SearchViewController(snapshot: false, preferences: defaults, clipboard: ClipboardHistory(snapshot: true))
+        _ = controller.view
+
+        controller.searchField.text = "private clipboard search"
+        controller.selectScope(.clipboard)
+        XCTAssertFalse(controller.searchField.hasRecentQueries)
+        XCTAssertTrue(controller.recentMenu().items.isEmpty)
+        controller.panelWillHide()
+        controller.selectScope(.all)
+        controller.searchField.clearText()
+        XCTAssertEqual(recent.entries, ["ordinary search"])
+
+        controller.searchField.text = "marked search"
+        let editor = controller.searchField.editor
+        editor.setMarkedText("拼", selectedRange: NSRange(location: 1, length: 0),
+                             replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertTrue(editor.hasMarkedText())
+        controller.panelWillHide()
+        XCTAssertEqual(recent.entries, ["ordinary search"])
+        editor.unmarkText()
     }
 
     func testFolderContextActionScopesTheNextSearch() throws {
@@ -62,5 +111,6 @@ final class DailySearchActionsTests: XCTestCase {
         XCTAssertTrue(action.isEnabled)
         XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(action.action), to: action.target, from: action))
         XCTAssertEqual(controller.searchField.text, "path:\"\(folder.path)/\"")
+        XCTAssertEqual(controller.scopes.scope, .files)
     }
 }

@@ -55,7 +55,7 @@ final class LauncherSearchTests: XCTestCase {
 
     func testAutomaticFileRoutingIncludesPathsPrefixesAndGlobs() {
         for query in ["/Applications", "~/Documents", "./src", "../notes", "docs/report.pdf", "file:///tmp/report.pdf",
-                      "kind:app", "!EXT:pdf", "notes file:report", "folder:docs", "size:>1mb", "dm:today",
+                      "kind:app", "!EXT:pdf", "noext:", "notes !NOEXT:", "ext:pdf|noext:", "notes|!noext:", "notes file:report", "folder:docs", "size:>1mb", "dm:today",
                       "regex:^notes", "path:Documents", "!PATH:private", "case:README", "notes *.md", "photo?.jpg"] {
             XCTAssertEqual(SearchRoute.effectiveScope(query, requested: .all), .files, query)
         }
@@ -72,6 +72,7 @@ final class LauncherSearchTests: XCTestCase {
             }
         }
         XCTAssertEqual(SearchRoute.effectiveScope("path:Documents", requested: .all, composing: true), .all)
+        XCTAssertEqual(SearchRoute.effectiveScope("noext:", requested: .all, composing: true), .all)
         XCTAssertEqual(SearchRoute.effectiveScope("folder/report", requested: .clipboard, composing: true), .clipboard)
     }
 

@@ -211,8 +211,8 @@ enum SearchRoute {
         if LauncherTools.url(raw) != nil || LauncherTools.evaluate(raw) != nil || LauncherTools.explicitWebQuery(raw) != nil { return .all }
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.hasPrefix("/") || text.hasPrefix("~/") || text.hasPrefix("./") || text.hasPrefix("file://") { return .files }
-        let tokens = text.split(whereSeparator: { $0.isWhitespace })
-        let prefixes = ["kind:", "ext:", "file:", "folder:", "size:", "dm:", "regex:", "path:", "case:"]
+        let tokens = text.split(whereSeparator: { $0.isWhitespace || $0 == "|" })
+        let prefixes = ["kind:", "ext:", "noext:", "file:", "folder:", "size:", "dm:", "regex:", "path:", "case:"]
         if tokens.contains(where: { token in
             let word = token.hasPrefix("!") ? String(token.dropFirst()) : String(token)
             return prefixes.contains(where: { word.lowercased().hasPrefix($0) }) || word.contains("*") || word.contains("?") || word.contains("/")

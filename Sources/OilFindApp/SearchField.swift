@@ -32,7 +32,12 @@ final class SearchField: FlippedView, NSTextFieldDelegate {
     var onClear: (() -> Void)?
     var onRecent: (() -> Void)?
     var onKey: ((NSEvent) -> Bool)?
-    var hasRecentQueries = false { didSet { recent.isHidden = !hasRecentQueries; needsLayout = true } }
+    var hasRecentQueries = false {
+        didSet {
+            guard oldValue != hasRecentQueries else { return }
+            recent.isHidden = !hasRecentQueries; needsLayout = true
+        }
+    }
     var indexing = false { didSet { updateAccessory() } }
     var text: String {
         get { input.stringValue }
@@ -83,7 +88,8 @@ final class SearchField: FlippedView, NSTextFieldDelegate {
     deinit { if let selectionObserver { NotificationCenter.default.removeObserver(selectionObserver) } }
     func controlTextDidEndEditing(_ obj: Notification) { onSelectionChange?() }
     func controlTextDidChange(_ obj: Notification) { updateAccessory(); onChange?() }
-    @objc func clearText() { text = ""; focus(); onChange?() }
+    @objc func clearText() { onClear?(); text = ""; focus(); onChange?() }
+    @objc private func showRecent() { onRecent?() }
     private func accessory(_ view: NSView, visible: Bool) {
         let animate = window?.isVisible == true
         view.isHidden = false
