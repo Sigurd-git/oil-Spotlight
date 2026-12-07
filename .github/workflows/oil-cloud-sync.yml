@@ -1,0 +1,160 @@
+name: Oil Find cloud sync
+on:
+  push:
+    branches: [automation/oil-find-cloud-sync]
+    paths: [".github/workflows/oil-cloud-sync.yml", ".github/oil-cloud-sync.request"]
+permissions: {contents: read}
+concurrency:
+  group: oil-find-cloud-sync
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'Sigurd-git/oil-Spotlight' && github.ref == 'refs/heads/automation/oil-find-cloud-sync'
+    runs-on: ubuntu-latest
+    outputs:
+      candidate: ${{ steps.plan.outputs.candidate }}
+      previous: ${{ steps.plan.outputs.previous }}
+      upstream: ${{ steps.plan.outputs.upstream }}
+      promote: ${{ steps.plan.outputs.promote }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          target=codex/spotlight-launcher
+          git fetch --no-tags --unshallow origin "+refs/heads/$target:refs/remotes/origin/$target"
+          previous=$(git rev-parse "refs/remotes/origin/$target")
+          if [[ ! -f .github/oil-cloud-sync.request ]]; then
+            # Bootstrap validates the current target without updating any branch.
+            upstream=$(git ls-remote https://github.com/oil-oil/oil-find.git refs/heads/main | cut -f1)
+            candidate=$previous
+            promote=false
+          else
+            git fetch --no-tags https://github.com/oil-oil/oil-find.git refs/heads/main
+            upstream=$(git rev-parse FETCH_HEAD)
+            if git merge-base --is-ancestor "$upstream" "$previous"; then
+              printf '%s\n' 'Target already contains upstream main.' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            git switch -c oil-cloud-candidate "$previous"
+            if ! git -c commit.gpgsign=false -c user.name='Oil Find cloud sync' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' rebase --no-gpg-sign --rebase-merges "$upstream"; then
+              printf '%s\n' 'Rebase needs compatibility/conflict resolution; target was not changed.' >> "$GITHUB_STEP_SUMMARY"
+              git diff --name-only --diff-filter=U | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+            candidate=$(git rev-parse HEAD)
+            git merge-base --is-ancestor "$upstream" "$candidate"
+            promote=true
+          fi
+          git branch -f oil-cloud-bundle "$candidate"
+          git bundle create "$RUNNER_TEMP/oil-candidate.bundle" oil-cloud-bundle
+          printf 'candidate=%s\nprevious=%s\nupstream=%s\npromote=%s\n' "$candidate" "$previous" "$upstream" "$promote" >> "$GITHUB_OUTPUT"
+          printf 'Candidate: %s\nPrevious: %s\nUpstream: %s\n' "$candidate" "$previous" "$upstream" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.candidate != ''
+        with:
+          name: oil-sync-source-bundle
+          path: ${{ runner.temp }}/oil-candidate.bundle
+          retention-days: 1
+          if-no-files-found: error
+
+  release:
+    needs: prepare
+    if: needs.prepare.outputs.candidate != ''
+    runs-on: macos-15
+    env:
+      CI: "true"
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
+      EXPECTED: ${{ needs.prepare.outputs.candidate }}
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: oil-sync-source-bundle
+          path: ${{ runner.temp }}/oil-source
+      - name: Check out the exact candidate
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
+          git init .
+          git fetch "$RUNNER_TEMP/oil-source/oil-candidate.bundle" refs/heads/oil-cloud-bundle
+          git switch --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          xcodebuild -version
+          swift --version
+      - uses: astral-sh/setup-uv@v6
+      - name: Validate Swift, upgrades, packaging and scripts
+        run: |
+          set -euo pipefail
+          swift build
+          python3 Tests/Scripts/test_debug_launch.py .build/debug/OilFind
+          swift test
+          uv run --no-project python Tests/Scripts/test_open_core.py
+          scripts/verify-clipboard-upgrade.sh
+          swift build -c release
+          scripts/build-app.sh
+          scripts/verify-release-app.sh "build/Oil Find.app"
+          ditto -c -k --sequesterRsrc --keepParent "build/Oil Find.app" "$RUNNER_TEMP/Oil-Find-Release.zip"
+          archive_check=$(mktemp -d)
+          ditto -x -k "$RUNNER_TEMP/Oil-Find-Release.zip" "$archive_check"
+          scripts/verify-release-app.sh "$archive_check/Oil Find.app"
+          uv run --no-project python Tests/Scripts/test_packaged_launch.py "$RUNNER_TEMP/Oil-Find-Release.zip"
+          for t in build_app create_signing_cert prepare_key_service compare_engine_performance install uninstall; do
+            uv run --no-project python "Tests/Scripts/test_$t.py"
+          done
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: site/pnpm-lock.yaml
+      - name: Validate website
+        working-directory: site
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
+          pnpm typecheck
+          pnpm build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Oil-Find-release-${{ runner.arch }}-${{ needs.prepare.outputs.candidate }}
+          path: ${{ runner.temp }}/Oil-Find-Release.zip
+          if-no-files-found: error
+
+  promote:
+    needs: [prepare, release]
+    if: needs.prepare.outputs.promote == 'true'
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    env:
+      CANDIDATE: ${{ needs.prepare.outputs.candidate }}
+      PREVIOUS: ${{ needs.prepare.outputs.previous }}
+      UPSTREAM: ${{ needs.prepare.outputs.upstream }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v5
+        with:
+          name: oil-sync-source-bundle
+          path: ${{ runner.temp }}/oil-source
+      - name: Publish only the validated commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          for sha in "$CANDIDATE" "$PREVIOUS" "$UPSTREAM"; do [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; done
+          target=refs/heads/codex/spotlight-launcher
+          backup=refs/heads/automation/oil-find-backup/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT
+          test "$(git ls-remote origin "$target" | cut -f1)" = "$PREVIOUS"
+          git fetch --no-tags origin "$target"
+          git fetch --no-tags "$RUNNER_TEMP/oil-source/oil-candidate.bundle" refs/heads/oil-cloud-bundle
+          test "$(git rev-parse FETCH_HEAD)" = "$CANDIDATE"
+          git merge-base --is-ancestor "$UPSTREAM" "$CANDIDATE"
+          git push --atomic --force-with-lease="$target:$PREVIOUS" origin "$PREVIOUS:$backup" "$CANDIDATE:$target"
+          test "$(git ls-remote origin "$target" | cut -f1)" = "$CANDIDATE"
