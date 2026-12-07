@@ -21,7 +21,7 @@
 ## 发布一个版本
 
 1. 为发布分支的提交更新 Info.plist 版本、构建号以及双语发布说明。
-2. 在该提交创建并推送 fork 专用标签，例如 spotlight-v1.8.3。标签必须与 Info.plist 的版本完全一致。
+2. 从 main 手动运行 Publish oil-spotlight。工作流将在签名包通过验证后创建 fork 专用标签，例如 spotlight-v1.8.3。也可通过推送与 Info.plist 版本一致的标签启动工作流。
 3. Publish oil-spotlight 工作流在 Apple 芯片运行 Swift 测试、自签名和隔离启动检查。它用最终 ZIP 生成 oil-spotlight-update.json，再将 ZIP 和清单上传到同一条 GitHub 草稿 Release。
 4. GitHub 返回的两项资产的大小和 SHA-256 均通过验证后，工作流才将草稿设为公开的最新正式版。已公开的版本保留为不可替换的发布记录；修正包时递增版本并创建新标签。
 

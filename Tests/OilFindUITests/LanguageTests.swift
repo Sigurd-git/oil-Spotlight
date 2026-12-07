@@ -50,7 +50,7 @@ final class LanguageTests: XCTestCase {
         settle(window)
         XCTAssertEqual(model.language, .english)
         XCTAssertEqual(AppLanguage.load(from: store), .english)
-        XCTAssertEqual(window.title, "Oil Find Settings")
+        XCTAssertEqual(window.title, "oil-spotlight Settings")
         XCTAssertTrue(picker.itemTitles.contains("Follow System"))
         model.setLanguage(.system)
         XCTAssertEqual(AppLanguage.load(from: store), .system)
