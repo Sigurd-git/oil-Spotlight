@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import CryptoKit
 import Security
 import XCTest
@@ -205,12 +206,16 @@ final class ClipboardTests: XCTestCase {
         board.allowed = false
         let history = ClipboardHistory(defaults: defaults(), storage: FakeStorage(), pasteboard: board, clock: { self.now }, source: { (nil, nil) })
         defer { history.stop() }
+        var accessChanges: [Bool] = []
+        let accessObservation = history.$needsAccess.dropFirst().sink { accessChanges.append($0) }
+        defer { accessObservation.cancel() }
         history.start(); history.setEnabled(true)
         XCTAssertEqual(board.accessRequests, 1)
         history.setEnabled(true)
         XCTAssertEqual(board.accessRequests, 1)
         for _ in 0..<4 { history.pollOnce() }
         XCTAssertTrue(history.needsAccess)
+        XCTAssertEqual(accessChanges, [true])
         XCTAssertEqual(board.countReads, 0)
         XCTAssertEqual(board.textReads, 0)
         board.allowed = true
@@ -220,6 +225,7 @@ final class ClipboardTests: XCTestCase {
         board.count += 1
         history.pollOnce()
         XCTAssertEqual(board.textReads, 1)
+        XCTAssertEqual(accessChanges, [true, false])
     }
 
     func testStopFlushesPendingLoadAndDebouncedSaveBeforeReturning() {

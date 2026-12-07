@@ -128,17 +128,23 @@ final class SettingsModel: ObservableObject {
     }
     func stopRefreshing() { timer?.invalidate(); timer = nil; cancelRecording(); capture.cancelRecording() }
     func refresh() {
-        let wasGranted = granted
-        if !snapshot { launchAtLogin = SMAppService.mainApp.status == .enabled }
-        granted = snapshot ? false : Permissions.hasFullDiskAccess()
-        rebuilding = manager?.isRescanning == true || manager?.state == .scanning || manager?.state == .loading
-        var stats = CoverageStats()
-        if let store = snapshotStore ?? manager?.store {
-            let values = store.read { (store.liveCount, store.scanFinishedAt, store.coverage) }
-            stats = values.2
-            indexedCount = values.0
-            scanDate = values.1 == 0 ? nil : Date(timeIntervalSince1970: TimeInterval(values.1))
-        } else { indexedCount = 0; scanDate = nil }
+        // Poll status without invalidating the SwiftUI form when values are unchanged.
+        if !snapshot {
+            let loginEnabled = SMAppService.mainApp.status == .enabled
+            if launchAtLogin != loginEnabled { launchAtLogin = loginEnabled }
+        }
+        let hasAccess = !snapshot && Permissions.hasFullDiskAccess()
+        let accessChanged = granted != hasAccess
+        if accessChanged { granted = hasAccess }
+        let isRebuilding = manager?.isRescanning == true || manager?.state == .scanning || manager?.state == .loading
+        if rebuilding != isRebuilding { rebuilding = isRebuilding }
+        let (fileCount, scanFinishedAt, mainCoverage) = (snapshotStore ?? manager?.store).map { store in
+            store.read { (store.liveCount, store.scanFinishedAt, store.coverage) }
+        } ?? (0, 0, CoverageStats())
+        let lastScan = scanFinishedAt == 0 ? nil : Date(timeIntervalSince1970: TimeInterval(scanFinishedAt))
+        if indexedCount != fileCount { indexedCount = fileCount }
+        if scanDate != lastScan { scanDate = lastScan }
+        var stats = mainCoverage
         for source in additionalSources?() ?? [] {
             var excludedTypes = CoverageStats()
             excludedTypes.buckets[.fileType] = source.store.read { source.store.coverage[.fileType] }
@@ -146,7 +152,7 @@ final class SettingsModel: ObservableObject {
         }
         if !snapshot { stats.refreshVolumes(excluding: Set((additionalSources?() ?? []).filter(\.isOnline).map { $0.store.rootPath })) }
         if coverage != stats { coverage = stats }
-        if wasGranted != granted { onContentChange?() }
+        if accessChanged { onContentChange?() }
     }
     func checkFile(in window: NSWindow?) {
         guard let window else { return }

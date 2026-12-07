@@ -892,12 +892,13 @@ final class ClipboardHistory: ObservableObject {
     func pollOnce() {
         guard !snapshot, started, enabled, !paused else { return }
         pruneIfNeeded()
-        guard pasteboard.canReadWithoutPrompt else {
-            needsAccess = true
+        let accessRequired = !pasteboard.canReadWithoutPrompt
+        // The settings view observes this history even when the clipboard is idle.
+        if needsAccess != accessRequired { needsAccess = accessRequired }
+        guard !accessRequired else {
             lastChangeCount = nil
             return
         }
-        needsAccess = false
         let count = pasteboard.changeCount
         guard let previous = lastChangeCount else { lastChangeCount = count; return }
         guard count != previous else { return }
@@ -929,8 +930,10 @@ final class ClipboardHistory: ObservableObject {
         captureGeneration += 1
         timer?.invalidate(); timer = nil
         lastChangeCount = nil
-        needsAccess = false
-        guard !snapshot, started, enabled, !paused else { return }
+        guard !snapshot, started, enabled, !paused else {
+            if needsAccess { needsAccess = false }
+            return
+        }
         pollOnce() // Establish a baseline; do not collect pre-opt-in contents.
         timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in self?.pollOnce() }
         if let timer { RunLoop.main.add(timer, forMode: .common) }

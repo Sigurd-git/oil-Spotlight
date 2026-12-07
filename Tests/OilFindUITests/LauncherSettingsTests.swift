@@ -1,9 +1,29 @@
 import AppKit
+import Combine
 import XCTest
 import OilFindCore
 @testable import OilFindApp
 
 final class LauncherSettingsTests: XCTestCase {
+    func testStatusRefreshPublishesOnlyChangedValues() {
+        let model = SettingsModel(snapshot: true)
+        model.indexedCount = 10
+        model.scanDate = Date(timeIntervalSince1970: 1)
+        model.rebuilding = true
+
+        var notifications = 0
+        let observation = model.objectWillChange.sink { notifications += 1 }
+        defer { observation.cancel() }
+        model.refresh()
+        XCTAssertEqual(model.indexedCount, 0)
+        XCTAssertNil(model.scanDate)
+        XCTAssertFalse(model.rebuilding)
+        XCTAssertEqual(notifications, 3)
+
+        model.refresh()
+        XCTAssertEqual(notifications, 3)
+    }
+
     func testSnapshotSettingsDoNotPersistLauncherOrIndexChoices() throws {
         let keys = ["calculatorEnabled", "currencyEnabled", "searchQueryRetention", "allResultsOrder", "webSearchEnabled", "webSearchEngine", "pinyinEnabled",
                     "indexDependencyDirs", "indexPackageContents", "indexUserLibrary", "indexSystemDirs"]
