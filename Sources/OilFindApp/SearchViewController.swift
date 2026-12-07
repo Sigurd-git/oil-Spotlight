@@ -906,9 +906,9 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
             return menu
         }
         if results.selectedCount == 1, let row = results.selectedLauncherRow, results.selectedItem == nil {
-            var actions: [(String, Int)] = [("hint.open", 0), ("launcher.copy", 3)]
+            var actions: [(String, Int)] = [("hint.open", 0), ("launcher.copy", 4)]
             if case .clipboard(let entry) = row {
-                actions = [("clipboard.paste", 0), ("launcher.copy", 3), ("hint.preview", 2)]
+                actions = [("clipboard.paste", 0), ("launcher.copy", 4), ("hint.preview", 2)]
                 if entry.filePaths != nil { actions += [("hint.reveal", 1), ("clipboard.copyPaths", 8)] }
                 if entry.image != nil { actions += [("capture.action.edit", 9), ("capture.action.ocr", 10), ("capture.action.pin", 11)] }
                 actions.append(("clipboard.delete", 7))
@@ -918,7 +918,7 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
             if case .currency(let query, let lookup) = row {
                 guard resultIsCurrent, currentCurrencyQuery == query else { return menu }
                 switch lookup {
-                case .ready: actions = [("launcher.copy", 3)]
+                case .ready: actions = [("launcher.copy", 4)]
                 case .unavailable: actions = [("currency.retry", 0)]
                 case .loading: actions = []
                 }
@@ -1015,7 +1015,12 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
     @objc private func contextAction(_ item: NSMenuItem) {
         switch item.tag {
         case 0: openSelected(); case 1: revealSelected(); case 2: previewSelected()
-        case 3: copyFiles(); case 4: copyPaths(); case 5: copyNames()
+        case 3: copyFiles()
+        case 4:
+            if results.selectedCount == 1, results.selectedLauncherRow != nil, results.selectedItem == nil {
+                copyFiles()
+            } else { copyPaths() }
+        case 5: copyNames()
         case 7: trashSelected()
         case 8:
             guard resultIsCurrent, case .clipboard(let entry)? = results.selectedLauncherRow else { return }

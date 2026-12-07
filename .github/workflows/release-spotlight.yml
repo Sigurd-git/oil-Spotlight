@@ -55,9 +55,9 @@ jobs:
           set -o pipefail
           log="$RUNNER_TEMP/swift-test.log"
           if ! OILFIND_FREE=1 swift test 2>&1 | tee "$log"; then
-            grep -E 'error: |Test Case .* failed|Fatal error' "$log" | head -30 | while IFS= read -r message; do
-              printf '::error::%s\n' "${message//%/%25}"
-            done
+            diagnostics="$(grep -E 'error: |Fatal error' "$log" | sed -n '1,45p' || true)"
+            diagnostics="${diagnostics//%/%25}"
+            printf '::error::%s\n' "${diagnostics//$'\n'/%0A}"
             exit 1
           fi
       - name: Self-sign and verify the app
@@ -93,7 +93,13 @@ jobs:
           export OIL_SPOTLIGHT_RELEASE_KEYCHAIN="$keychain"
           rm -f "$key_dir/signing.p12"
           unset SIGNING_IDENTITY SIGNING_P12 SIGNING_PASSWORD
-          scripts/package.sh
+          log="$RUNNER_TEMP/spotlight-package.log"
+          if ! scripts/package.sh 2>&1 | tee "$log"; then
+            diagnostics="$(tail -40 "$log")"
+            diagnostics="${diagnostics//%/%25}"
+            printf '::error::%s\n' "${diagnostics//$'\n'/%0A}"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: oil-spotlight-release

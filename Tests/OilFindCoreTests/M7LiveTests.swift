@@ -193,18 +193,23 @@ final class M7LiveTests: XCTestCase {
         manager.start(); defer { manager.stop() }
         XCTAssertTrue(eventually { manager.state == .ready })
         _ = manager.watcherEpochForTesting
-        let old = try XCTUnwrap(manager.store), safeCursor = old.read { old.lastEventId }
+        let old = try XCTUnwrap(manager.store), startupCursor = old.read { old.lastEventId }
+        var cursorAtLoss: UInt64?
         let beforeScan = DispatchSemaphore(value: 0), resume = DispatchSemaphore(value: 0)
         defer { resume.signal() }
         manager.onRescanStart = { [weak manager] in
-            manager?.injectEvents(f.events(["before.txt"], id: safeCursor + 10_000), mustRescanAll: false)
+            // Real startup events can arrive before the injected loss is handled.
+            let cursor = old.read { old.lastEventId }
+            cursorAtLoss = cursor
+            manager?.injectEvents(f.events(["before.txt"], id: cursor + 10_000), mustRescanAll: false)
         }
         manager.onScannerCreated = { _ in
-            XCTAssertEqual(old.read { old.lastEventId }, safeCursor)
+            XCTAssertEqual(old.read { old.lastEventId }, cursorAtLoss)
             beforeScan.signal(); _ = resume.wait(timeout: .now() + 5)
         }
-        manager.injectEvents(f.events([""], flags: UInt32(kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped), id: safeCursor + 1), mustRescanAll: true)
+        manager.injectEvents(f.events([""], flags: UInt32(kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped), id: startupCursor + 1), mustRescanAll: true)
         XCTAssertTrue(eventually { beforeScan.wait(timeout: .now()) == .success })
+        let safeCursor = try XCTUnwrap(cursorAtLoss)
         XCTAssertEqual(old.read { old.lastEventId }, safeCursor)
         manager.saveNow(); manager.stop()
         let saved = try XCTUnwrap(IndexStore.load(from: f.db.path))

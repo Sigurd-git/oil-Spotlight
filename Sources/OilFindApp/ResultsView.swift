@@ -355,12 +355,21 @@ final class ResultsView: FlippedView, NSTableViewDataSource, NSTableViewDelegate
     func cancelPendingRefresh() { pendingRefresh = nil; pendingSnapshot = nil; pendingClear = false }
     func show(_ snapshot: SearchSnapshot, selection: Int = 0, resetScroll: Bool = true) {
         cancelPendingRefresh(); retainedSelection = nil; hideHover(immediately: true); refreshing = true
-        if resetScroll { table.minimumDocumentHeight = 0 }
+        if resetScroll {
+            // Reset against the current document before reload can shrink it to
+            // an empty intermediate result in a new search.
+            resetViewport()
+            table.minimumDocumentHeight = 0
+        }
         else { table.minimumDocumentHeight = max(table.minimumDocumentHeight, scroll.contentView.bounds.origin.y + scroll.contentView.bounds.height) }
         self.snapshot = snapshot; result = snapshot.filePresentation; table.reloadData()
         applySelection(selection, extendingSelection: false, reveal: resetScroll, animated: false)
-        if resetScroll { scroll.contentView.scroll(to: NSPoint(x: 0, y: -6)); scroll.reflectScrolledClipView(scroll.contentView) }
+        if resetScroll { resetViewport() }
         updateSelection(animated: false); refreshing = false; rememberSelection(); recomputeHover(); onSelection?()
+    }
+    private func resetViewport() {
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: -scroll.contentInsets.top))
+        scroll.reflectScrolledClipView(scroll.contentView)
     }
     func refresh(_ snapshot: SearchSnapshot, preserveSelection: Bool = true, applyingAvailabilityImmediately: Bool = false) {
         if applyingAvailabilityImmediately { rememberSelection(); cancelPendingRefresh() }
@@ -397,7 +406,8 @@ final class ResultsView: FlippedView, NSTableViewDataSource, NSTableViewDelegate
         refreshing = false; rememberSelection()
         if !sameLayout || !changed.isEmpty { recomputeHover() }
         retainedSelection = pending
-        let targetOrigin = position == nil ? origin : anchor?.origin ?? origin
+        var targetOrigin = position == nil ? origin : anchor?.origin ?? origin
+        targetOrigin.y = max(-scroll.contentInsets.top, targetOrigin.y)
         if scroll.contentView.bounds.origin != targetOrigin {
             var rect = scroll.contentView.bounds; rect.origin = targetOrigin
             scroll.contentView.scroll(to: scroll.contentView.constrainBoundsRect(rect).origin); scroll.reflectScrolledClipView(scroll.contentView)

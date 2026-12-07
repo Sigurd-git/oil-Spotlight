@@ -45,9 +45,9 @@ jobs:
           set -o pipefail
           log="$RUNNER_TEMP/swift-test.log"
           if ! swift test 2>&1 | tee "$log"; then
-            grep -E 'error: |Test Case .* failed|Fatal error' "$log" | head -30 | while IFS= read -r message; do
-              printf '::error::%s\n' "${message//%/%25}"
-            done
+            diagnostics="$(grep -E 'error: |Fatal error' "$log" | sed -n '1,45p' || true)"
+            diagnostics="${diagnostics//%/%25}"
+            printf '::error::%s\n' "${diagnostics//$'\n'/%0A}"
             exit 1
           fi
       - name: Set up uv
