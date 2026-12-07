@@ -42,9 +42,19 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
     private var languageObserver: NSObjectProtocol?
     private var menuTracking = false, dragging = false
     private var trashing: Set<URL> = []
+    var pasteboard: NSPasteboard = .general
+    var openURL: (URL) -> Bool = { NSWorkspace.shared.open($0) }
+    var recycleItems: ([URL], @escaping ([URL: URL], Error?) -> Void) -> Void = { urls, completion in
+        NSWorkspace.shared.recycle(urls, completionHandler: completion)
+    }
     private(set) var browsingResults = false
     var previewWithSpace: Bool { preferences.object(forKey: "previewWithSpace") as? Bool ?? true }
     private func setBrowsing(_ browsing: Bool) {
+        if browsing,
+           let editor = searchField.input.currentEditor(),
+           editor.selectedRange.length > 0 {
+            editor.selectedRange = NSRange(location: (editor.string as NSString).length, length: 0)
+        }
         browsingResults = browsing
         updateActionHints()
     }
@@ -208,10 +218,15 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
         results.canPerformFileActions = { [weak self] in self?.resultIsCurrent == true && self?.stateView == nil }
         results.onUserNavigation = { [weak self] in self?.userNavigated = true }
         results.onSelection = { [weak self] in
-            if let self, let pending = self.pendingClipboardID,
-               self.results.selectedLauncherRow?.identity != "clip:" + pending.uuidString { self.invalidateClipboardCopy() }
-            self?.quickLook.refresh()
-            self?.updateActionHints()
+            guard let self else { return }
+            if let pending = self.pendingClipboardID,
+               self.results.selectedCount != 1 || self.results.selectedLauncherRow?.identity != "clip:" + pending.uuidString {
+                self.invalidateClipboardCopy()
+            }
+            self.quickLook.refresh()
+            self.updateActionHints()
+            if (self.results.snapshot == nil || self.scopes.scope == .files), let result = self.results.result,
+               self.diagnostics.isEmpty, !self.additionalSearchFailed { self.updateFooter(result) }
         }
         results.onContextMenu = { [weak self] _ in self?.contextMenu() }
         results.onRefreshApplied = { [weak self] result in self?.resultDidChange(result) }
@@ -222,6 +237,10 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
         quickLook.selectedURL = { [weak self] in
             guard let self, self.results.selectedItem?.source.isOnline == true else { return nil }
             return self.selectedURL
+        }
+        quickLook.selectedURLs = { [weak self] in
+            guard let self, self.stateView == nil, self.resultIsCurrent else { return [] }
+            return self.results.selectedItems.filter { self.isItemOnline($0) }.map { URL(fileURLWithPath: $0.path) }
         }
         quickLook.onKey = { [weak self] event in self?.handleKey(event) ?? false }
         footer.onSettings = { [weak self] in self?.onSettings?() }
@@ -472,14 +491,19 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
         footer.warning = !diagnostics.isEmpty
         if let diagnostic = diagnostics.first { footer.text = L10n.diagnostic(diagnostic); return }
         if additionalSearchFailed { footer.warning = true; footer.text = L10n.text("search.failed"); return }
+        let summary: String
         if filters.additionalSelected {
-            footer.text = L10n.text("footer.results", Presentation.countText(result.total), Presentation.elapsedText(result.elapsedMs))
-            if let status = additionalSearchProvider?.status { footer.text = status }
+            summary = additionalSearchProvider?.status ?? L10n.text("footer.results", Presentation.countText(result.total), Presentation.elapsedText(result.elapsedMs))
         } else if result.query.isEmpty {
             let count = Presentation.countText(result.sources.reduce(0) { count, source in count + source.store.read { source.store.liveCount } })
-            footer.text = L10n.text("footer.recent", count)
+            summary = L10n.text("footer.recent", count)
         } else {
-            footer.text = L10n.text(result.sortedCount < result.total ? "footer.partial" : "footer.results", Presentation.countText(result.total), Presentation.elapsedText(result.elapsedMs))
+            summary = L10n.text(result.sortedCount < result.total ? "footer.partial" : "footer.results", Presentation.countText(result.total), Presentation.elapsedText(result.elapsedMs))
+        }
+        if stateView == nil && results.selectedCount > 1 {
+            footer.text = L10n.text("footer.selected", Presentation.countText(results.selectedCount), summary)
+        } else {
+            footer.text = summary
         }
     }
     func prepareSnapshot(state: String, query: String, options: SearchOptions, store: IndexStore?, selection: Int, additionalSources: [SearchSource] = [], additionalOnly: Bool = false) throws {
@@ -548,20 +572,38 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
         guard let found = results.snapshot else { return true }
         return found.raw == searchField.text && found.scope == scopes.scope
     }
+    private func isItemOnline(_ item: ResultItem) -> Bool {
+        let current = searchSources.first { $0.id == item.source.id }
+        guard item.source.isOnline && (snapshot || current?.isOnline == true) else { return false }
+        return snapshot || current?.store === item.source.store
+    }
+    private func onlineSelectedItems() -> [ResultItem] {
+        let items = results.selectedItems
+        guard !items.isEmpty else { return [] }
+        let online = items.filter(isItemOnline)
+        if online.isEmpty, let offline = items.first(where: { !isItemOnline($0) }) {
+            let current = searchSources.first { $0.id == offline.source.id }
+            if !offline.source.isOnline || (!snapshot && current?.isOnline != true) {
+                footer.warning = true; footer.actionable = false
+                footer.text = L10n.text("source.unavailable", offline.source.displayName)
+            }
+        }
+        return online
+    }
     func handleKey(_ event: NSEvent) -> Bool {
         if (view.window as? SearchPanel)?.hiding == true { return true }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        let command = flags.contains(.command), option = flags.contains(.option)
+        let modifiers = flags.intersection([.command, .control, .option, .shift])
+        let command = flags.contains(.command), shift = flags.contains(.shift)
         if searchField.editor.hasMarkedText() { return false }
         let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
-        if (event.keyCode == 51 || key == "k") && flags.intersection([.command, .control, .option, .shift]) == .command {
+        if (event.keyCode == 51 || key == "k") && modifiers == .command {
             searchField.clearText(); return true
         }
         // A nonactivating panel has no Edit menu to dispatch text shortcuts.
-        if flags.intersection([.command, .control, .option, .shift]) == .command,
-           let editor = searchField.input.currentEditor() {
+        if modifiers == .command, let editor = searchField.input.currentEditor() {
             switch key {
-            case "a": editor.selectAll(nil); return true
+            case "a": editor.selectAll(nil); setBrowsing(false); return true
             case "c" where editor.selectedRange.length > 0: invalidateClipboardCopy(); editor.copy(nil); return true
             case "x": editor.cut(nil); return true
             case "v": editor.paste(nil); return true
@@ -572,16 +614,24 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
         if syntaxVisible && event.keyCode == 53 { toggleSyntax(false); return true }
         if syntaxVisible { return false }
         if [126, 125, 116, 121, 115, 119].contains(event.keyCode) { setBrowsing(true) }
-        if event.keyCode == 49 && flags.intersection([.command, .control, .option, .shift]).isEmpty && browsingResults && previewWithSpace && canPreviewSelection {
+        if event.keyCode == 49 && modifiers.isEmpty && browsingResults && previewWithSpace && canPreviewSelection {
             previewSelected(); return true
         }
         switch event.keyCode {
-        case 115: userNavigated = true; results.select(0, repeatKey: event.isARepeat); return true
-        case 119: userNavigated = true; results.select(results.rowCount - 1, repeatKey: event.isARepeat); return true
-        case 126: userNavigated = true; if command { results.select(0, repeatKey: event.isARepeat) } else { results.move(-1, repeatKey: event.isARepeat) }; return true
-        case 125: userNavigated = true; if command { results.select(results.rowCount - 1, repeatKey: event.isARepeat) } else { results.move(1, repeatKey: event.isARepeat) }; return true
-        case 116: userNavigated = true; results.page(-1, repeatKey: event.isARepeat); return true
-        case 121: userNavigated = true; results.page(1, repeatKey: event.isARepeat); return true
+        case 115: userNavigated = true; results.select(0, extendingSelection: shift, repeatKey: event.isARepeat); return true
+        case 119: userNavigated = true; results.select(results.rowCount - 1, extendingSelection: shift, repeatKey: event.isARepeat); return true
+        case 126:
+            userNavigated = true
+            if command { results.select(0, extendingSelection: shift, repeatKey: event.isARepeat) }
+            else { results.move(-1, extendingSelection: shift, repeatKey: event.isARepeat) }
+            return true
+        case 125:
+            userNavigated = true
+            if command { results.select(results.rowCount - 1, extendingSelection: shift, repeatKey: event.isARepeat) }
+            else { results.move(1, extendingSelection: shift, repeatKey: event.isARepeat) }
+            return true
+        case 116: userNavigated = true; results.page(-1, extendingSelection: shift, repeatKey: event.isARepeat); return true
+        case 121: userNavigated = true; results.page(1, extendingSelection: shift, repeatKey: event.isARepeat); return true
         case 36, 76: if command { revealSelected() } else { openSelected() }; return true
         case 48:
             if scopes.scope == .files { filters.cycle(flags.contains(.shift) ? -1 : 1) }
@@ -594,23 +644,27 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
         switch key {
         case "y": previewSelected(); return true
         case "c":
-            if option { copyName(); return true }
-            if searchField.input.currentEditor()?.selectedRange.length ?? 0 > 0 { return false }
-            copyPath(); return true
+            if modifiers == [.command, .option] { copyPaths(); return true }
+            if modifiers == [.command, .shift] { copyNames(); return true }
+            if modifiers == .command {
+                if searchField.input.currentEditor()?.selectedRange.length ?? 0 > 0 { return false }
+                copyFiles(); return true
+            }
+            return false
         case "w": hidePanel?(); return true
         case ",": onSettings?(); return true
         case "0"..."9":
             let number = Int(key) ?? 0
-            if option && number > 0 { requestedScope = .files; scopes.scope = .files; view.needsLayout = true; filters.select(number - 1) }
-            else if !option && number < 5 { selectScope(SearchScope.allCases[number]) }
+            if modifiers == [.command, .option] && number > 0 { requestedScope = .files; scopes.scope = .files; view.needsLayout = true; filters.select(number - 1) }
+            else if modifiers == .command && number < SearchScope.allCases.count { selectScope(SearchScope.allCases[number]) }
             return true
         default: return false
         }
     }
     private func openSelected() {
         guard stateView == nil, resultIsCurrent else { return }
-        if let item = results.selectedAdditional { performAdditional(item, kind: .open); return }
-        if let row = results.selectedLauncherRow {
+        if results.selectedCount == 1, let item = results.selectedAdditional { performAdditional(item, kind: .open); return }
+        if results.selectedCount == 1, let row = results.selectedLauncherRow {
             switch row {
             case .app(let app):
                 guard applications.apps.contains(where: { $0.path == app.path }),
@@ -636,75 +690,157 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
             case .file, .additional: break
             }
         }
-        guard stateView == nil, (view.window as? SearchPanel)?.hiding != true, let url = selectedURL else { return }
-        guard allowOnlineAction() else { return }
-        guard FileManager.default.fileExists(atPath: url.path) else { NSSound.beep(); return }
+        guard stateView == nil, (view.window as? SearchPanel)?.hiding != true else { return }
+        let online = onlineSelectedItems()
+        guard !online.isEmpty else { return }
+        let urls = online.map { URL(fileURLWithPath: $0.path) }.filter { FileManager.default.fileExists(atPath: $0.path) }
+        guard !urls.isEmpty else { NSSound.beep(); return }
         results.pressOpen { [weak self] in
-            guard self?.allowOnlineAction() == true else { return }
-            guard NSWorkspace.shared.open(url) else { NSSound.beep(); return }
-            self?.hidePanel?()
+            guard let self, self.resultIsCurrent, self.stateView == nil else { return }
+            let stillOnline = self.onlineSelectedItems().map { URL(fileURLWithPath: $0.path) }.filter { FileManager.default.fileExists(atPath: $0.path) }
+            guard urls == stillOnline else { return }
+            var opened = false
+            for url in stillOnline where self.openURL(url) { opened = true }
+            if opened { self.hidePanel?() } else { NSSound.beep() }
         }
     }
     private func revealSelected() {
         guard stateView == nil, resultIsCurrent else { return }
-        if case .clipboard(let entry)? = results.selectedLauncherRow, entry.filePaths != nil {
+        if results.selectedCount == 1, case .clipboard(let entry)? = results.selectedLauncherRow, entry.filePaths != nil {
             NSWorkspace.shared.activateFileViewerSelecting(entry.fileURLs); hidePanel?(); return
         }
-        guard let url = selectedURL, allowOnlineAction() else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([url]); hidePanel?()
+        let online = onlineSelectedItems()
+        guard !online.isEmpty else { return }
+        let urls = online.map { URL(fileURLWithPath: $0.path) }
+        NSWorkspace.shared.activateFileViewerSelecting(urls)
+        hidePanel?()
     }
-    @discardableResult
-    private func allowOnlineAction() -> Bool {
-        guard let item = results.selectedItem else { return false }
-        let current = searchSources.first { $0.id == item.source.id }
-        guard item.source.isOnline && (snapshot || current?.isOnline == true) else {
-            footer.warning = true; footer.actionable = false
-            footer.text = L10n.text("source.unavailable", item.source.displayName)
-            return false
-        }
-        return snapshot || current?.store === item.source.store
-    }
-    private func copyPath() {
+    private func copyFiles() {
         guard stateView == nil, resultIsCurrent else { return }
-        if let item = results.selectedAdditional { performAdditional(item, kind: .copy); return }
-        if let row = results.selectedLauncherRow {
-            switch row {
-            case .clipboard(let entry):
-                copyClipboardEntry(entry) { [weak self] in self?.footer.showMessage(L10n.text("clipboard.copied")) }; return
-            case .answer(let answer): copyText(answer.value); return
-            case .currency(let query, let lookup):
-                guard currentCurrencyQuery == query else { return }
-                if case .ready(let quote) = lookup { copyText(quote.value) }; return
-            case .setting(let setting): copyText(setting.name); return
-            case .app(let app): copyText(app.path); return
-            case .url(let url), .web(_, let url): copyText(url.absoluteString); return
-            case .enableClipboard, .action: return
-            case .file, .additional: break
-            }
+        invalidateClipboardCopy()
+        if results.selectedCount == 1 {
+            if let item = results.selectedAdditional { performAdditional(item, kind: .copy); return }
+            if let row = results.selectedLauncherRow, copyLauncherRow(row) { return }
         }
-        guard stateView == nil, let url = selectedURL else { return }
-        NSPasteboard.general.clearContents(); NSPasteboard.general.writeObjects([url as NSURL]); NSPasteboard.general.setString(url.path, forType: .string)
+        let online = onlineSelectedItems()
+        guard !online.isEmpty else { return }
+        let urls = online.map { URL(fileURLWithPath: $0.path) }.filter { FileManager.default.fileExists(atPath: $0.path) }
+        guard !urls.isEmpty else { NSSound.beep(); return }
+        pasteboard.clearContents()
+        guard pasteboard.writeObjects(urls as [NSURL]) else { NSSound.beep(); return }
         recordCurrentQuery()
-        footer.showToast(.copiedPath, value: url.path)
+        if urls.count == 1, let first = online.first(where: { $0.path == urls[0].path }) {
+            footer.showToast(.copiedFile, value: first.name)
+        } else {
+            footer.showToast(.copiedFiles, value: Presentation.countText(urls.count))
+        }
     }
-    private func copyName() {
-        if let item = results.selectedAdditional { performAdditional(item, kind: .copyName); return }
-        guard stateView == nil, resultIsCurrent, let item = results.selectedItem else { return }
-        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(item.name, forType: .string)
+    private func copyLauncherRow(_ row: LauncherRow) -> Bool {
+        switch row {
+        case .clipboard(let entry):
+            copyClipboardEntry(entry) { [weak self] in self?.footer.showMessage(L10n.text("clipboard.copied")) }; return true
+        case .answer(let answer): copyText(answer.value); return true
+        case .currency(let query, let lookup):
+            guard currentCurrencyQuery == query else { return true }
+            if case .ready(let quote) = lookup { copyText(quote.value) }; return true
+        case .setting(let setting): copyText(setting.name); return true
+        case .app(let app): copyText(app.path); return true
+        case .url(let url), .web(_, let url): copyText(url.absoluteString); return true
+        case .enableClipboard, .action: return true
+        case .file, .additional: return false
+        }
+    }
+    private func copyPaths() {
+        if results.selectedCount <= 1, let item = results.selectedAdditional { performAdditional(item, kind: .copyName); return }
+        guard stateView == nil, resultIsCurrent else { return }
+        let items = results.selectedItems
+        guard !items.isEmpty else { return }
+        pasteboard.clearContents()
+        pasteboard.setString(items.map(\.path).joined(separator: "\n"), forType: .string)
         recordCurrentQuery()
-        footer.showToast(.copiedName, value: item.name)
+        if items.count == 1 {
+            footer.showToast(.copiedPath, value: items[0].path)
+        } else {
+            footer.showToast(.copiedPaths, value: Presentation.countText(items.count))
+        }
+    }
+    private func copyNames() {
+        if results.selectedCount <= 1, let item = results.selectedAdditional { performAdditional(item, kind: .copyName); return }
+        guard stateView == nil, resultIsCurrent else { return }
+        let items = results.selectedItems
+        guard !items.isEmpty else { return }
+        pasteboard.clearContents()
+        pasteboard.setString(items.map(\.name).joined(separator: "\n"), forType: .string)
+        recordCurrentQuery()
+        if items.count == 1 {
+            footer.showToast(.copiedName, value: items[0].name)
+        } else {
+            footer.showToast(.copiedNames, value: Presentation.countText(items.count))
+        }
+    }
+    private static func canonicalParentPath(_ url: URL) -> String {
+        url.deletingLastPathComponent().resolvingSymlinksInPath()
+            .appendingPathComponent(url.lastPathComponent).standardizedFileURL.path
     }
     private func trashSelected() {
         guard stateView == nil, resultIsCurrent else { return }
-        if case .clipboard(let entry)? = results.selectedLauncherRow { clipboard.remove(entry.id); return }
-        guard stateView == nil, let url = selectedURL, let item = results.selectedItem else { return }
-        guard allowOnlineAction(), FileManager.default.fileExists(atPath: url.path), trashing.insert(url).inserted else { return }
-        NSWorkspace.shared.recycle([url]) { [weak self] _, error in
-            DispatchQueue.main.async {
-                self?.trashing.remove(url)
-                if error != nil { NSSound.beep() }
-                else { self?.footer.showToast(.trashed, value: item.name) }
+        if results.selectedCount == 1, case .clipboard(let entry)? = results.selectedLauncherRow { clipboard.remove(entry.id); return }
+        let online = onlineSelectedItems()
+        guard !online.isEmpty else { return }
+        var targets: [(item: ResultItem, url: URL)] = []
+        for item in online {
+            let url = URL(fileURLWithPath: item.path)
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            if trashing.insert(url).inserted { targets.append((item, url)) }
+        }
+        guard !targets.isEmpty else { NSSound.beep(); return }
+        let urls = targets.map(\.url)
+        recycleItems(urls) { [weak self] recycledURLs, error in
+            let finish = { [weak self] in
+                guard let self else { return }
+                for url in urls { self.trashing.remove(url) }
+                let succeeded: [(item: ResultItem, url: URL)]
+                if error == nil {
+                    succeeded = targets
+                } else {
+                    let recycledPaths = Set(recycledURLs.keys.map(Self.canonicalParentPath))
+                    succeeded = targets.filter { target in
+                        recycledURLs[target.url] != nil
+                            || recycledPaths.contains(Self.canonicalParentPath(target.url))
+                    }
+                }
+                let failedCount = targets.count - succeeded.count
+                if !succeeded.isEmpty {
+                    if let current = self.results.result,
+                       let pruned = current.removingFiles(matching: succeeded.map { ($0.item.source.id, $0.item.source.store, $0.item.id) }) {
+                        if let snapshot = self.results.snapshot {
+                            self.results.refresh(snapshot.replacingFilePresentation(pruned), applyingAvailabilityImmediately: true)
+                        } else {
+                            self.results.refresh(pruned, applyingAvailabilityImmediately: true)
+                        }
+                    }
+                    self.quickLook.refresh()
+                    if self.selectedURL == nil { self.quickLook.close() }
+                }
+                if failedCount == 0 {
+                    if succeeded.count == 1 {
+                        self.footer.showToast(.trashed, value: succeeded[0].item.name)
+                    } else {
+                        self.footer.showToast(.trashedItems, value: Presentation.countText(succeeded.count))
+                    }
+                } else {
+                    NSSound.beep()
+                    self.footer.warning = true
+                    if succeeded.isEmpty {
+                        self.footer.text = targets.count == 1
+                            ? L10n.text("trash.failedSingle", targets[0].item.name)
+                            : L10n.text("trash.failed", Presentation.countText(failedCount))
+                    } else {
+                        self.footer.text = L10n.text("trash.partialFailed", Presentation.countText(succeeded.count), Presentation.countText(failedCount))
+                    }
+                }
             }
+            if Thread.isMainThread { finish() } else { DispatchQueue.main.async(execute: finish) }
         }
     }
     private func performAdditional(_ item: AdditionalSearchItem, kind: AdditionalSearchAction.Kind) {
@@ -736,8 +872,9 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
         performAdditional(selected, kind: choice.kind)
     }
     private func contextMenu() -> NSMenu {
-        let menu = NSMenu(); menu.delegate = self
-        if let selected = results.selectedAdditional {
+        let menu = NSMenu(); menu.delegate = self; menu.autoenablesItems = false
+        guard resultIsCurrent else { return menu }
+        if results.selectedCount <= 1, let selected = results.selectedAdditional {
             guard resultIsCurrent, additionalSearchProvider?.availableItems(from: [selected]).contains(where: { $0.id == selected.id }) == true else { return menu }
             for action in selected.actions {
                 let item = NSMenuItem(title: action.title, action: #selector(additionalContextAction(_:)), keyEquivalent: "")
@@ -745,10 +882,10 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
             }
             return menu
         }
-        if let row = results.selectedLauncherRow, results.selectedItem == nil {
-            var actions: [(String, Int)] = [("hint.open", 0), ("launcher.copy", 4)]
+        if results.selectedCount == 1, let row = results.selectedLauncherRow, results.selectedItem == nil {
+            var actions: [(String, Int)] = [("hint.open", 0), ("launcher.copy", 3)]
             if case .clipboard(let entry) = row {
-                actions = [("clipboard.paste", 0), ("launcher.copy", 4), ("hint.preview", 2)]
+                actions = [("clipboard.paste", 0), ("launcher.copy", 3), ("hint.preview", 2)]
                 if entry.filePaths != nil { actions += [("hint.reveal", 1), ("clipboard.copyPaths", 8)] }
                 if entry.image != nil { actions += [("capture.action.edit", 9), ("capture.action.ocr", 10), ("capture.action.pin", 11)] }
                 actions.append(("clipboard.delete", 7))
@@ -758,7 +895,7 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
             if case .currency(let query, let lookup) = row {
                 guard resultIsCurrent, currentCurrencyQuery == query else { return menu }
                 switch lookup {
-                case .ready: actions = [("launcher.copy", 4)]
+                case .ready: actions = [("launcher.copy", 3)]
                 case .unavailable: actions = [("currency.retry", 0)]
                 case .loading: actions = []
                 }
@@ -769,25 +906,39 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
             }
             return menu
         }
-        for (i, key) in ["open", "reveal", "preview", "-", "copyPath", "copyName", "-", "trash"].enumerated() {
-            if key == "-" { menu.addItem(.separator()); continue }
-            let item = NSMenuItem(title: L10n.text("ctx." + key), action: #selector(contextAction(_:)), keyEquivalent: "")
-            item.target = self; item.tag = i
-            if i == 7 { item.isEnabled = results.selectedItem?.source.isOnline == true }
+        let items = results.selectedItems
+        let count = items.count
+        let anyOnline = items.contains(where: { $0.source.isOnline })
+        let countText = Presentation.countText(count)
+        let definitions: [(tag: Int, title: String, key: String, modifiers: NSEvent.ModifierFlags, enabled: Bool)] = [
+            (0, count > 1 ? L10n.text("ctx.openItems", countText) : L10n.text("ctx.open"), "", [], anyOnline),
+            (1, L10n.text("ctx.reveal"), "", [], anyOnline),
+            (2, L10n.text("ctx.preview"), "", [], anyOnline),
+            (-1, "-", "", [], false),
+            (3, count > 1 ? L10n.text("ctx.copyFiles", countText) : L10n.text("ctx.copyFile"), "c", .command, anyOnline),
+            (4, count > 1 ? L10n.text("ctx.copyPaths", countText) : L10n.text("ctx.copyPath"), "c", [.command, .option], count > 0),
+            (5, count > 1 ? L10n.text("ctx.copyNames", countText) : L10n.text("ctx.copyName"), "c", [.command, .shift], count > 0),
+            (-1, "-", "", [], false),
+            (7, count > 1 ? L10n.text("ctx.trashItems", countText) : L10n.text("ctx.trash"), "", [], anyOnline)
+        ]
+        for def in definitions {
+            if def.tag < 0 { menu.addItem(.separator()); continue }
+            let item = NSMenuItem(title: def.title, action: #selector(contextAction(_:)), keyEquivalent: def.key)
+            item.keyEquivalentModifierMask = def.modifiers
+            item.target = self; item.tag = def.tag; item.isEnabled = def.enabled
             menu.addItem(item)
         }
-        if resultIsCurrent, let folder = results.selectedItem, folder.kind == 1,
-           folder.source.isOnline, !folder.path.contains("\"") {
+        if count == 1, results.selectedCount == 1, let folder = items.first, folder.kind == 1 {
             let item = NSMenuItem(title: L10n.text("ctx.searchInFolder"), action: #selector(searchInFolderAction(_:)), keyEquivalent: "")
-            item.target = self
+            item.target = self; item.isEnabled = folder.source.isOnline && !folder.path.contains("\"")
             menu.insertItem(item, at: 2)
         }
         return menu
     }
     @objc private func searchInFolderAction(_ sender: NSMenuItem) { searchInSelectedFolder() }
     private func searchInSelectedFolder() {
-        guard stateView == nil, resultIsCurrent, !searchField.editor.hasMarkedText(),
-              let item = results.selectedItem, item.kind == 1, !item.path.contains("\""), allowOnlineAction() else { return }
+        guard stateView == nil, resultIsCurrent, results.selectedCount == 1, !searchField.editor.hasMarkedText(),
+              let item = results.selectedItem, item.kind == 1, !item.path.contains("\""), !onlineSelectedItems().isEmpty else { return }
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: item.path, isDirectory: &isDirectory), isDirectory.boolValue else { NSSound.beep(); return }
         recordCurrentQuery()
@@ -840,8 +991,9 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
     }
     @objc private func contextAction(_ item: NSMenuItem) {
         switch item.tag {
-        case 0: openSelected(); case 1: revealSelected(); case 2: previewSelected(); case 4: copyPath()
-        case 5: copyName(); case 7: trashSelected()
+        case 0: openSelected(); case 1: revealSelected(); case 2: previewSelected()
+        case 3: copyFiles(); case 4: copyPaths(); case 5: copyNames()
+        case 7: trashSelected()
         case 8:
             guard resultIsCurrent, case .clipboard(let entry)? = results.selectedLauncherRow else { return }
             copyText(entry.text)
@@ -910,8 +1062,9 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
     }
     private func previewSelected() {
         guard stateView == nil, resultIsCurrent else { return }
-        guard case .clipboard(let entry)? = results.selectedLauncherRow else {
-            if allowOnlineAction() { recordCurrentQuery(); quickLook.toggle() }; return
+        guard results.selectedCount == 1, case .clipboard(let entry)? = results.selectedLauncherRow else {
+            if !onlineSelectedItems().isEmpty { recordCurrentQuery(); quickLook.toggle() }
+            return
         }
         if clipboardPreview?.isVisible == true { clipboardPreview?.close(); return }
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 620, height: 380), styleMask: [.titled, .closable, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -949,7 +1102,7 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
     func windowWillReturnFieldEditor(_ sender: NSWindow, to client: Any?) -> Any? {
         (client as? NSTextField) === searchField.input ? searchField.editor : nil
     }
-    override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { selectedURL != nil }
+    override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { !(quickLook.selectedURLs?().isEmpty ?? (selectedURL == nil)) }
     override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) { quickLook.begin(panel) }
     override func endPreviewPanelControl(_ panel: QLPreviewPanel!) { quickLook.end(panel) }
 }
