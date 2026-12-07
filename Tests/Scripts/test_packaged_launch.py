@@ -12,7 +12,7 @@ import time
 import uuid
 
 
-def check_launch(package, developer_id=False, isolated_instance=False):
+def check_launch(package, developer_id=False, isolated_instance=False, requirement=None):
     if not isolated_instance and subprocess.run(["/usr/bin/pgrep", "-x", "OilFind"], capture_output=True).returncode == 0:
         raise RuntimeError("Quit the running oil-spotlight before checking the packaged launch.")
     with tempfile.TemporaryDirectory(prefix="oilfind-launch-") as temporary:
@@ -26,7 +26,10 @@ def check_launch(package, developer_id=False, isolated_instance=False):
             if len(apps) != 1:
                 raise RuntimeError("Expected one top-level app in the release archive.")
             app = apps[0]
-        subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)], check=True)
+        signing_check = ["/usr/bin/codesign", "--verify", "--deep", "--strict"]
+        if requirement:
+            signing_check.extend(["--test-requirement", "=" + requirement])
+        subprocess.run([*signing_check, str(app)], check=True)
         if developer_id:
             subprocess.run(["/usr/bin/xcrun", "stapler", "validate", str(app)], check=True)
             subprocess.run(["/usr/sbin/spctl", "-a", "-vv", "-t", "exec", str(app)], check=True)
@@ -96,11 +99,12 @@ def check_launch(package, developer_id=False, isolated_instance=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--developer-id", action="store_true")
+    parser.add_argument("--requirement")
     parser.add_argument("--isolated-instance", action="store_true")
     parser.add_argument("package", type=Path)
     args = parser.parse_args()
     try:
         check_launch(args.package.resolve(strict=True), developer_id=args.developer_id,
-                     isolated_instance=args.isolated_instance)
+                     isolated_instance=args.isolated_instance, requirement=args.requirement)
     except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

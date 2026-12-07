@@ -115,6 +115,16 @@ if [[ -n "$LOCAL_IDENTITY" ]]; then
         --timestamp=none --requirements "=designated => $LOCAL_REQUIREMENT" "$STAGED_APP"
 elif [[ "$CONFIGURATION" == debug ]]; then
     codesign --force --sign - --identifier com.oiloil.find.debug "$STAGED_APP"
+elif [[ -n "${OIL_SPOTLIGHT_RELEASE_CERTIFICATE:-}" ]]; then
+    certificate="$OIL_SPOTLIGHT_RELEASE_CERTIFICATE"
+    [[ "$certificate" =~ ^[[:xdigit:]]{40}$ ]] || { printf '%s\n' 'Invalid release certificate fingerprint.' >&2; exit 1; }
+    requirement="identifier \"com.oiloil.find\" and certificate leaf = H\"$certificate\""
+    keychain_args=()
+    if [[ -n "${OIL_SPOTLIGHT_RELEASE_KEYCHAIN:-}" ]]; then
+        keychain_args=(--keychain "$OIL_SPOTLIGHT_RELEASE_KEYCHAIN")
+    fi
+    codesign --force --sign "$certificate" "${keychain_args[@]}" --identifier com.oiloil.find \
+        --timestamp=none --requirements "=designated => $requirement" "$STAGED_APP"
 elif [[ -n "${OILFIND_SIGN_IDENTITY:-}" ]]; then
     codesign --force --sign "$OILFIND_SIGN_IDENTITY" --identifier com.oiloil.find --options runtime --timestamp "$STAGED_APP"
 elif security find-identity -v -p codesigning | grep -q "\"$SELF_SIGNED\""; then

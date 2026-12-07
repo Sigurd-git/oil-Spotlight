@@ -29,7 +29,15 @@ jobs:
             exit 1
           fi
       - name: Build Swift app
-        run: swift build
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/swift-build.log"
+          if ! swift build 2>&1 | tee "$log"; then
+            grep -E 'error: ' "$log" | sort -u | head -25 | while IFS= read -r message; do
+              printf '::error::%s\n' "${message//%/%25}"
+            done
+            exit 1
+          fi
       - name: Check Debug launch isolation
         run: python3 Tests/Scripts/test_debug_launch.py .build/debug/OilFind
       - name: Test Swift app
