@@ -14,8 +14,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  package:
+  signing:
     if: github.repository == 'Sigurd-git/oil-Spotlight'
+    runs-on: ubuntu-latest
+    outputs:
+      fingerprint: ${{ steps.certificate.outputs.fingerprint }}
+    steps:
+      - name: Validate the encrypted release identity
+        id: certificate
+        env:
+          SIGNING_IDENTITY: ${{ secrets.OIL_SPOTLIGHT_SELF_SIGNED_IDENTITY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          stage=secret-availability
+          trap 'printf "::error::Release identity validation failed at %s.\n" "$stage"' ERR
+          [[ -n "$SIGNING_IDENTITY" ]]
+          stage=secret-format
+          export SIGNING_PASSWORD="${SIGNING_IDENTITY%%$'\n'*}"
+          encoded="${SIGNING_IDENTITY#*$'\n'}"
+          [[ -n "$SIGNING_PASSWORD" && -n "$encoded" && "$encoded" != "$SIGNING_IDENTITY" ]]
+          identity="$(mktemp)"
+          trap 'rm -f "$identity"' EXIT
+          stage=base64-decoding
+          printf '%s' "$encoded" | base64 -d > "$identity"
+          stage=certificate-extraction
+          certificate="$(openssl pkcs12 -in "$identity" -clcerts -nokeys -passin env:SIGNING_PASSWORD 2>/dev/null \
+            || openssl pkcs12 -legacy -in "$identity" -clcerts -nokeys -passin env:SIGNING_PASSWORD 2>/dev/null)"
+          fingerprint="$(openssl x509 -noout -sha1 -fingerprint <<< "$certificate" | cut -d= -f2 | tr -d ':')"
+          [[ "$fingerprint" =~ ^[A-Fa-f0-9]{40}$ ]]
+          printf 'fingerprint=%s\n' "$fingerprint" >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: signing
     runs-on: macos-15
     timeout-minutes: 45
     env:
@@ -63,8 +94,11 @@ jobs:
       - name: Self-sign and verify the app
         env:
           SIGNING_IDENTITY: ${{ secrets.OIL_SPOTLIGHT_SELF_SIGNED_IDENTITY }}
+          OIL_SPOTLIGHT_RELEASE_CERTIFICATE: ${{ needs.signing.outputs.fingerprint }}
         run: |
           set -euo pipefail
+          stage=secret-decoding
+          trap 'printf "::error::Self-signing failed during %s (line %s).\n" "$stage" "$LINENO"' ERR
           : "${SIGNING_IDENTITY:?Configure OIL_SPOTLIGHT_SELF_SIGNED_IDENTITY in Actions secrets}"
           SIGNING_PASSWORD="${SIGNING_IDENTITY%%$'\n'*}"
           SIGNING_P12="${SIGNING_IDENTITY#*$'\n'}"
@@ -81,18 +115,20 @@ jobs:
           keychain_password="$(openssl rand -hex 24)"
           printf '%s\n' "::add-mask::$keychain_password"
           printf '%s' "$SIGNING_P12" | base64 -D > "$key_dir/signing.p12"
+          printf '%s\n' "$SIGNING_PASSWORD" > "$key_dir/password"
+          stage=keychain-creation
           security create-keychain -p "$keychain_password" "$keychain"
           security unlock-keychain -p "$keychain_password" "$keychain"
           security set-keychain-settings -lut 3600 "$keychain"
-          security import "$key_dir/signing.p12" -k "$keychain" -P "$SIGNING_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+          stage=identity-import
+          swift scripts/import-signing-identity.swift "$keychain" "$key_dir/signing.p12" "$key_dir/password"
+          stage=identity-lookup
           identities="$(security find-identity -p codesigning "$keychain")"
-          OIL_SPOTLIGHT_RELEASE_CERTIFICATE="$(awk 'NF >= 3 && length($2) == 40 { print $2 }' <<< "$identities" | sort -u)"
-          [[ "$OIL_SPOTLIGHT_RELEASE_CERTIFICATE" =~ ^[A-Fa-f0-9]{40}$ ]]
-          export OIL_SPOTLIGHT_RELEASE_CERTIFICATE
+          awk -v certificate="$OIL_SPOTLIGHT_RELEASE_CERTIFICATE" 'toupper($2) == toupper(certificate) { found = 1 } END { exit !found }' <<< "$identities"
           export OIL_SPOTLIGHT_RELEASE_KEYCHAIN="$keychain"
-          rm -f "$key_dir/signing.p12"
+          rm -f "$key_dir/signing.p12" "$key_dir/password"
           unset SIGNING_IDENTITY SIGNING_P12 SIGNING_PASSWORD
+          stage=package
           log="$RUNNER_TEMP/spotlight-package.log"
           if ! scripts/package.sh 2>&1 | tee "$log"; then
             diagnostics="$(tail -40 "$log")"
