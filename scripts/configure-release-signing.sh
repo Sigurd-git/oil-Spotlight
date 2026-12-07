@@ -17,12 +17,12 @@ fi
 gh api "repos/$repo/actions/secrets/public-key" --silent
 
 if [[ -e "$backup" ]]; then
-    read -r -s -p 'Password for the existing PKCS#12 backup: ' password
+    IFS= read -r -s -p 'Password for the existing PKCS#12 backup: ' password
     printf '\n'
 else
-    read -r -s -p 'Choose a signing backup password (at least 12 characters): ' password
+    IFS= read -r -s -p 'Choose a signing backup password (at least 12 characters): ' password
     printf '\n'
-    read -r -s -p 'Repeat password: ' repeated
+    IFS= read -r -s -p 'Repeat password: ' repeated
     printf '\n'
     [[ "$password" == "$repeated" && ${#password} -ge 12 ]] || { printf '%s\n' 'Passwords must match and be at least 12 characters.' >&2; exit 1; }
     unset repeated

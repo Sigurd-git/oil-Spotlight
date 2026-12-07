@@ -41,7 +41,15 @@ jobs:
       - name: Check Debug launch isolation
         run: python3 Tests/Scripts/test_debug_launch.py .build/debug/OilFind
       - name: Test Swift app
-        run: swift test
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/swift-test.log"
+          if ! swift test 2>&1 | tee "$log"; then
+            grep -E 'error: |Test Case .* failed|Fatal error' "$log" | head -30 | while IFS= read -r message; do
+              printf '::error::%s\n' "${message//%/%25}"
+            done
+            exit 1
+          fi
       - name: Set up uv
         uses: astral-sh/setup-uv@v6
       - name: Check open core boundary
