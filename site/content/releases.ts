@@ -9,6 +9,19 @@ export const changelogTitle = { zh: '更新日志', en: 'Changelog' };
 // The single source for the website and the packaged update manifest.
 export const releases: Release[] = [
   {
+    version: '1.8.3', date: '2026-12-07',
+    notes: {
+      zh: ['独立版本命名为 oil-spotlight，从自己的 GitHub Releases 检查更新。',
+        'Tab 在搜索范围之间循环。在文件范围按 ⌥↓ 进入类型筛选，按 ⌥↑ 或 Esc 返回。',
+        '普通截图在选区出现前锁定画面，保留当时可见的右键菜单和悬浮窗。',
+        '同步母仓库的文件多选、复制文件和批量移到废纸篓功能。'],
+      en: ['The fork is now named oil-spotlight and checks its own GitHub Releases for updates.',
+        'Tab cycles search scopes. In Files, use ⌥↓ to enter file types and ⌥↑ or Esc to return.',
+        'Still screenshots freeze the scene before selection, keeping visible context menus and floating windows in the capture.',
+        'Integrated upstream file multi-selection, file copying, and batch Trash actions.'],
+    },
+  },
+  {
     "version": "1.8.2",
     "date": "2026-10-29",
     "notes": {

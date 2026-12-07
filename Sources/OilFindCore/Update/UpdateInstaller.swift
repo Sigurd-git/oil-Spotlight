@@ -102,18 +102,25 @@ struct SystemUpdateCodeSigning: UpdateCodeSigning {
 public final class SystemUpdateSignature: UpdateSignatureValidating {
     static let developerIDRequirement = "identifier \"com.oiloil.find\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = \"4NZ3X494AF\""
     private let codeSigning: UpdateCodeSigning
-    public init() { codeSigning = SystemUpdateCodeSigning() }
-    init(codeSigning: UpdateCodeSigning) { self.codeSigning = codeSigning }
+    private let allowsUpstreamMigration: Bool
+    public convenience init(allowsUpstreamMigration: Bool = true) {
+        self.init(codeSigning: SystemUpdateCodeSigning(), allowsUpstreamMigration: allowsUpstreamMigration)
+    }
+    init(codeSigning: UpdateCodeSigning, allowsUpstreamMigration: Bool = true) {
+        self.codeSigning = codeSigning; self.allowsUpstreamMigration = allowsUpstreamMigration
+    }
     public func validate(_ app: URL) throws {
         if let running = codeSigning.runningDesignatedRequirement(), codeSigning.validate(app, against: running) { return }
-        guard let developerID = codeSigning.requirement(from: Self.developerIDRequirement),
+        guard allowsUpstreamMigration, let developerID = codeSigning.requirement(from: Self.developerIDRequirement),
               codeSigning.validate(app, against: developerID) else { throw UpdateFailure.signature }
     }
 }
 
 public struct SystemUpdateFiles: UpdateFileOperations {
     private let fm = FileManager.default
-    public init() {}
+    private let spotlight: Bool
+    private var bundledApp: String { spotlight ? "oil-spotlight.app" : "Oil Find.app" }
+    public init(spotlight: Bool = false) { self.spotlight = spotlight }
     public func isWritableApplication(_ app: URL) -> Bool {
         fm.isWritableFile(atPath: app.path) && fm.isWritableFile(atPath: app.deletingLastPathComponent().path)
             && (try? app.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false
@@ -140,12 +147,12 @@ public struct SystemUpdateFiles: UpdateFileOperations {
         guard !entries.isEmpty, entries.allSatisfy({ entry in
             let parts = entry.split(separator: "/", omittingEmptySubsequences: false)
             return !entry.hasPrefix("/") && !parts.contains("..") && !entry.contains("\\")
-                && (parts.first == "Oil Find.app" || parts.first == "__MACOSX")
+                && (parts.first == bundledApp || parts.first == "__MACOSX")
         }), !((try process("/usr/bin/zipinfo", ["-l", archive.path])).split(separator: "\n").contains { $0.first == "l" }) else { throw UpdateFailure.integrity }
         let extraction = workspace.appendingPathComponent("unpacked", isDirectory: true)
         try fm.createDirectory(at: extraction, withIntermediateDirectories: false)
         _ = try process("/usr/bin/ditto", ["-x", "-k", archive.path, extraction.path])
-        let app = extraction.appendingPathComponent("Oil Find.app", isDirectory: true)
+        let app = extraction.appendingPathComponent(bundledApp, isDirectory: true)
         guard fm.fileExists(atPath: app.path), (try? app.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false else { throw UpdateFailure.integrity }
         return app
     }
@@ -153,6 +160,7 @@ public struct SystemUpdateFiles: UpdateFileOperations {
         guard let data = try? Data(contentsOf: app.appendingPathComponent("Contents/Info.plist")),
               let plist = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any],
               plist["CFBundleIdentifier"] as? String == "com.oiloil.find",
+              !spotlight || plist["OilFindUpdateChannel"] as? String == SpotlightRelease.channel,
               let version = plist["CFBundleShortVersionString"] as? String,
               let buildText = plist["CFBundleVersion"] as? String, let build = Int(buildText),
               let release = UpdateVersion(version, build: build) else { throw UpdateFailure.signature }

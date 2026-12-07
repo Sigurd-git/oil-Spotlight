@@ -5,8 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { Landing } from '@/components/Landing';
 import { aiTopicsCopy } from '@/content/ai-topics';
 import { demoFiles, match, parse, shouldClearQueryOnShortcut, syntheticCurrencyResult } from '@/content/demo';
-import { dict, GITHUB_URL, type Language } from '@/content/dict';
-import manifest from '@/public/updates/latest-v2.json';
+import { dict, GITHUB_URL, RELEASES_URL, type Language } from '@/content/dict';
 
 function names(lang: Language, query: string) {
   const parsed = parse(query);
@@ -45,7 +44,7 @@ describe.each(['zh', 'en'] as const)('search demonstration (%s)', lang => {
   });
 
   it('provides the open source action in the demo list', () => {
-    expect(dict[lang].home[0].meta).toBe(manifest.version);
+    expect(dict[lang].home[0].act.href).toBe(RELEASES_URL);
     const item = dict[lang].home.at(-1);
     expect(item?.act.href).toBe(GITHUB_URL);
     expect(item?.meta).toBe('GitHub');

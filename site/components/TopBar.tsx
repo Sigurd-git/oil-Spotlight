@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { commonCopy, dict, proCopy, GITHUB_URL, pagePath, type Language, type SitePage } from '@/content/dict';
+import { commonCopy, dict, proCopy, GITHUB_URL, RELEASES_URL, pagePath, type Language, type SitePage } from '@/content/dict';
 import { LanguageLink } from './LanguageLink';
 
 export function TopBar({ lang, page = 'home' }: { lang: Language; page?: SitePage }) {
@@ -13,7 +13,7 @@ export function TopBar({ lang, page = 'home' }: { lang: Language; page?: SitePag
       <a className="nav hide-s" href="#syntax">{t['nav.syntax']}</a>
       <a className="nav" href={GITHUB_URL}>{t['nav.github']}</a>
       <LanguageLink lang={lang} page={page} />
-      <a className="btn dark small" href="/downloads/Oil-Find.zip">{t['nav.download']}</a>
+      <a className="btn dark small" href={RELEASES_URL}>{t['nav.download']}</a>
     </>}
   </header>;
 }

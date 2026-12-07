@@ -1,22 +1,22 @@
 <p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="Oil Find：文件、应用和剪贴板，一处搜索。默认按 ⌘Space 打开。">
+  <img src="./assets/readme/hero.svg" width="100%" alt="oil-spotlight：文件、应用和剪贴板，一处搜索。默认按 ⌘Space 打开。">
 </p>
 
 <p align="center">
-  <a href="https://github.com/Sigurd-git/oil-Spotlight"><b>本 fork 源码</b></a>
+  <a href="https://github.com/Sigurd-git/oil-Spotlight/releases"><b>下载 oil-spotlight</b></a>
   &nbsp;·&nbsp;
   <a href="https://find.oiloil.org">官网</a>
   &nbsp;·&nbsp;
   <a href="./README.md">English</a>
 </p>
 
-本仓库是基于 [Oil Find 上游项目](https://github.com/oil-oil/oil-find) 的公开 fork；本分支保留上游的多来源扩展与 Pro 官网流程，并增加统一搜索和剪贴板历史。fork 构建关闭上游官方应用更新通道，不会自动检查或安装上游官方更新；请从本 fork 源码构建，上游发行版信息见下方 Pro 说明。
+oil-spotlight 基于 [Oil Find](https://github.com/oil-oil/oil-find) 独立开发，定期同步母仓库的改动，并在本仓库维护自己的版本和发布。
 
-Oil Find 是 macOS 原生搜索面板。默认按 ⌘Space 打开；如果该快捷键因 Spotlight 冲突而注册失败，应用会临时尝试 ⇧⌘F，并在设置中提供 Spotlight 系统快捷键设置入口、路径提示和重试。你也可以在「系统设置 → 键盘 → 键盘快捷键 → Spotlight」关闭 Spotlight 搜索快捷键。升级时会保留你已有的自定义快捷键。
+oil-spotlight 是 macOS 原生搜索面板。默认按 ⌘Space 打开；如果该快捷键因 Spotlight 冲突而注册失败，应用会临时尝试 ⇧⌘F，并在设置中提供 Spotlight 系统快捷键设置入口、路径提示和重试。你也可以在「系统设置 → 键盘 → 键盘快捷键 → Spotlight」关闭 Spotlight 搜索快捷键。升级时会保留你已有的自定义快捷键。
 
 按文件名搜索的全部功能都在免费版里，代码开源。外置磁盘接入时可在免费版搜索；拔掉后，免费版无法搜索其中的文件。拔掉后仍可搜索外置磁盘，以及图片和文档内容，属于上游独立付费的 [Oil Find Pro](#oil-find-pro) 扩展；统一搜索、剪贴板历史和 Spotlight 快捷键属于本 fork 的 macOS 应用。
 
-在「设置 → 通用 → 在菜单栏中显示」可以隐藏菜单栏图标。要重新显示，可用全局快捷键或重新打开 Oil Find，再从搜索面板进入设置。
+在「设置 → 通用 → 在菜单栏中显示」可以隐藏菜单栏图标。要重新显示，可用全局快捷键或重新打开 oil-spotlight，再从搜索面板进入设置。
 
 ## 为什么快
 
@@ -63,6 +63,8 @@ Claude Code、Claude 桌面端 Code 会话、Codex 和 WorkBuddy 的本地会话
 
 ## 原生截图工具
 
+普通截图在蒙层出现前锁定屏幕画面，用同一帧选区和导出，因此能保留当时的右键菜单和悬浮窗。
+
 按 **⌘⇧4**、搜索「截图」或使用菜单栏。选区或选窗后，直接用工具栏添加箭头、矩形、椭圆、画笔、文字或实色遮挡。按 **Return** 复制成品，也可从工具栏保存 PNG / JPEG 或打开完整编辑器。**R** 重选，**Space** 在选窗与选区之间切换，**Esc** 取消。**⌃⇧⌘4** 或搜索「直接截图」在松开鼠标时复制图片。两种截图绑定可分别设置。
 
 完整编辑器还支持对象调整、裁剪、马赛克、贴纸、素材、Vision 本地识字及钉图。全屏截图、手动滚动长截图、图片文件、剪贴板图片及截图历史可在完整编辑器中编辑。从完整编辑器重选会保留当前文档及标注。钉图文支持缩放、透明度和所有桌面显示，退出后不自动恢复。
@@ -102,11 +104,13 @@ Claude Code、Claude 桌面端 Code 会话、Codex 和 WorkBuddy 的本地会话
 | <kbd>Return</kbd> | 执行结果：打开、复制计算结果，或粘贴剪贴板条目 |
 | <kbd>⌘</kbd><kbd>Return</kbd> | 文件：在访达中显示 |
 | <kbd>⌘</kbd><kbd>Y</kbd> | 文件：Quick Look；剪贴板：预览文本或图片 |
-| <kbd>⌘</kbd><kbd>C</kbd> | 优先复制选中文字，否则复制当前结果的路径、文本或网址；剪贴板图片和文件组可恢复为可用的剪贴板内容 |
-| <kbd>⌥</kbd><kbd>⌘</kbd><kbd>C</kbd> | 文件：拷贝名称 |
+| <kbd>⌘</kbd><kbd>C</kbd> | 优先复制选中文字，否则复制当前结果的文件、文本或网址；剪贴板图片和文件组可恢复为可用的剪贴板内容 |
+| <kbd>⌥</kbd><kbd>⌘</kbd><kbd>C</kbd> | 文件：拷贝路径 |
+| <kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd> | 文件：拷贝名称 |
 | <kbd>⌘</kbd><kbd>⌫</kbd> | 清空整个搜索框；文件和剪贴板记录的删除使用右键菜单 |
 | <kbd>⌘</kbd><kbd>K</kbd> | 清空搜索框并继续输入 |
-| <kbd>Tab</kbd> | 在文件范围内切换文件类型 |
+| <kbd>Tab</kbd> / <kbd>⇧Tab</kbd> | 循环切换搜索范围；进入文件类型后在类型内循环 |
+| <kbd>⌥</kbd><kbd>↓</kbd> / <kbd>⌥</kbd><kbd>↑</kbd> | 进入文件类型 / 返回搜索范围；Esc 也可返回 |
 | <kbd>⌘</kbd><kbd>/</kbd> | 语法速查 |
 
 结果也可以直接拖到别的应用里。右键点击文件夹，选「在此文件夹内搜索」可继续查找其中的文件。
@@ -115,7 +119,7 @@ Claude Code、Claude 桌面端 Code 会话、Codex 和 WorkBuddy 的本地会话
 
 ## Oil Find Pro
 
-本节的 Pro 功能、安装包和许可说明对应[上游发行版](https://github.com/oil-oil/oil-find/releases)。本 fork 从公开源码构建时不包含 Pro；其官方应用更新通道保持关闭。
+本节的 Pro 功能、安装包和许可说明对应[上游发行版](https://github.com/oil-oil/oil-find/releases)。oil-spotlight 的公开版本通过本 fork 的发布通道更新。
 
 公开应用代码采用 MIT 许可证。Oil Find Pro 是独立的闭源付费扩展，¥49（其他地区 $9.99）一次买断，并提供 7 天免费试用。免费版始终免费、开源；Pro 和免费版使用同一个安装包。
 
@@ -143,14 +147,11 @@ Pro 和免费版是同一个安装包：
 
 ## 安装
 
-1. 按下方[源码构建说明](#从源码构建)构建此 fork，再运行 `scripts/install.sh` 安装到「应用程序」。
-2. 本地构建使用可用的签名配置。上游下载包使用 Developer ID 签名并通过 Apple 公证；此 fork 的签名状态以自身构建校验结果为准。
-3. 按 ⌘Space 开始搜索。如果快捷键注册失败，应用会临时尝试 ⇧⌘F；你也可以按上方说明调整 Spotlight 系统快捷键设置后，在应用设置中重试。
-4. 可选：授予「完全磁盘访问权限」后，邮件附件和其他应用的数据也能搜到。不授予也能正常使用。
+1. 从 [oil-spotlight Releases](https://github.com/Sigurd-git/oil-Spotlight/releases) 下载对应版本的 ZIP，解压并将 `oil-spotlight.app` 放入「应用程序」。也可以按下面的说明从源码安装。
+2. 首次从旧 fork 迁移时，退出旧应用并替换旧的 `Oil Find.app`。本地安装脚本会识别旧 fork 并保留原有设置和加密历史。签名身份变更时，macOS 可能要求重新授权。
+3. 按 ⌘Space 开始搜索。应用默认自动检查更新，也可从菜单栏或设置手动检查。
 
-此 fork 构建关闭了上游官方应用更新通道，不会提示或安装上游官方版本。请从本 fork 获取更新构建（如有），或自行构建。
-
-源码用户可运行 `scripts/uninstall.sh`，确认后删除应用、本地索引、剪贴板历史、偏好设置及剪贴板加密密钥。手动卸载时退出应用并删除「应用程序」里的 Oil Find 和 `~/Library/Application Support/Oil Find`；钥匙串中的 `com.oiloil.find.clipboard-history` 项可一并删除。
+发布与同步上游的流程见 [版本和发布](docs/RELEASING.md)。源码用户可用 `scripts/uninstall.sh` 卸载。
 
 ## 从源码构建
 
@@ -160,7 +161,7 @@ Pro 和免费版是同一个安装包：
 git clone --branch codex/spotlight-launcher https://github.com/Sigurd-git/oil-Spotlight.git
 cd oil-Spotlight
 swift test
-scripts/build-app.sh   # 生成 build/Oil Find.app
+scripts/build-app.sh   # 生成 build/oil-spotlight.app
 scripts/install.sh     # 构建并安装到「应用程序」
 ```
 
@@ -181,7 +182,7 @@ OILFIND_REQUIRE_STABLE_SIGNING=1 scripts/build-app.sh
 
 首次使用新签名私钥时，macOS 可能要求本人允许 `codesign` 使用它；首次迁移到密钥服务时也可能需要本人在「授权保存历史」触发的系统弹窗选择「始终允许」。之后普通应用更新沿用同一服务二进制。配置目录另存 `key-service-identity.plist` 身份记录，缓存丢失或与此记录不符时停止，防止自动重建改变 CDHash。服务源码、证书或缓存哈希变化时同样停止，保留旧应用及缓存，需要明确迁移；锁定钥匙串、私钥丢失也需处理。无参数运行 `scripts/create-signing-cert.sh` 在首次创建时额外生成由本人设置密码的加密备份；`--local` 不导出长期私钥备份，完成后仅在钥匙串中保留私钥。已存在身份时仅复用，并说明本次是否已有备份。Git 提交的 SSH/1Password 签名是另一套身份，不受此代码签名配置影响。
 
-提交 PR 前可运行 `scripts/verify-release-app.sh "build/Oil Find.app"` 检查正式产物。`scripts/verify-clipboard-upgrade.sh` 使用隔离钥匙串和临时稳定签名，验证真实加密历史在退出和升级后恢复；不使用或修改用户的剪贴板历史。引擎对照脚本为 `scripts/compare-engine-performance.py`，运行方法和测量边界见 [验收记录](./docs/SPOTLIGHT_VALIDATION.md)。
+提交 PR 前可运行 `scripts/verify-release-app.sh "build/oil-spotlight.app"` 检查正式产物。`scripts/verify-clipboard-upgrade.sh` 使用隔离钥匙串和临时稳定签名，验证真实加密历史在退出和升级后恢复；不使用或修改用户的剪贴板历史。引擎对照脚本为 `scripts/compare-engine-performance.py`，运行方法和测量边界见 [验收记录](./docs/SPOTLIGHT_VALIDATION.md)。
 
 ## 隐私
 
@@ -191,7 +192,7 @@ OILFIND_REQUIRE_STABLE_SIGNING=1 scripts/build-app.sh
 - 来源应用按复制时的前台应用估计，无法保证识别所有敏感内容。密钥不可用或历史损坏时保留原文件并显示错误，新内容暂存内存。
 - 网页搜索默认 DuckDuckGo，也可选择 Google 或 Bing。普通查询会提供网页搜索候选，输入 `web:` 可明确请求搜索；只有用户执行该候选时才打开搜索引擎，输入过程中不发送查询内容。
 - 汇率换算可在搜索设置中关闭；完整货币表达式会异步请求 Frankfurter 的固定 ECB 汇率列表，不发送金额、完整查询、剪贴板或文件内容。缓存只保存公开汇率、来源日期和取得时间；结果标明参考日期及缓存状态。
-- fork 构建不会连接上游官方应用更新服务。Pro 授权会定期联网校验，只发送授权码、设备标识和设备名。
+- oil-spotlight 从本仓库的 GitHub Releases 检查版本，安装时下载对应的签名包。Pro 授权会定期联网校验，只发送授权码、设备标识和设备名。
 
 ## 目前的限制
 
@@ -220,4 +221,4 @@ OILFIND_REQUIRE_STABLE_SIGNING=1 scripts/build-app.sh
 
 ## 许可证
 
-本仓库的代码使用 [MIT](./LICENSE) 许可证。Pro 模块不在本仓库里，不开源；Releases 和官网的安装包包含它。
+本仓库的代码使用 [MIT](./LICENSE) 许可证。Pro 模块不在本仓库里，不开源；上游的商用安装包包含它。

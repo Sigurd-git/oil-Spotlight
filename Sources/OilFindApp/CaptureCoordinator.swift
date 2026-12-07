@@ -36,7 +36,9 @@ final class CaptureCoordinator: NSObject {
             Self.chooseSaveDestination(title: title, window: nil, defaults: defaults, completion: completion)
         }
         self.focusRestorer = focusRestorer ?? { application in
-            guard let application, !application.isTerminated, application.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+            let ownPID = ProcessInfo.processInfo.processIdentifier
+            guard let application, !application.isTerminated, application.processIdentifier != ownPID,
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier == ownPID else { return }
             application.activate(options: [])
         }
         settings = CaptureSettingsModel(history: history, defaults: defaults)
@@ -84,24 +86,28 @@ final class CaptureCoordinator: NSObject {
         AppLog.logger.info("capture started action=\(action.rawValue, privacy: .public) session=\(token, privacy: .public)")
         let front = NSWorkspace.shared.frontmostApplication
         let directCopy = action == .copyRegion
+        let mouse = NSEvent.mouseLocation
+        let quartz = CGPoint(x: mouse.x, y: (NSScreen.screens.first?.frame.height ?? 0) - mouse.y)
         source = (front?.bundleIdentifier, front?.localizedName)
-        hideSearch?()
         if !backend.hasPermission {
             if !requestedPermission { requestedPermission = true; _ = backend.requestPermission() }
             settings.refreshPermission(backend.hasPermission)
             guard backend.hasPermission else { showError(CaptureFailure.permission); showSettings?(); return }
         }
         settings.refreshPermission(true)
-        backend.catalog { [weak self] result in
+        backend.catalog(freezingDisplays: action != .scroll) { [weak self] result in
             guard let self, token == self.generation else { return }
             switch result {
             case .failure(let error): self.showError(error)
             case .success(let catalog):
+                // Freeze the original pixels before changing any AppKit focus or window ordering.
+                self.hideSearch?()
                 if action == .display {
-                    let point = NSEvent.mouseLocation
-                    let quartz = CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.height ?? 0) - point.y)
-                    guard let display = catalog.displays.first(where: { $0.frame.contains(quartz) }) else { return }
-                    self.capture(.region(display.frame), token: token)
+                    guard let display = catalog.displays.first(where: { $0.frame.contains(quartz) }) else {
+                        self.showError(CaptureFailure.invalidImage)
+                        return
+                    }
+                    self.capture(.region(display.frame), in: catalog, token: token)
                 } else {
                     let mode: CaptureOverlayController.Mode = directCopy ? .copyImmediately : action == .scroll ? .confirm : .annotate
                     let overlay = CaptureOverlayController(catalog: catalog, windowMode: action == .window, mode: mode)
@@ -118,12 +124,12 @@ final class CaptureCoordinator: NSObject {
                                 let rect: CGRect?
                                 switch selection { case .region(let region): rect = region; case .window(let id, _): rect = catalog.windows.first { $0.id == id }?.frame }
                                 if let rect { self.startScroll(rect, token: token) }
-                            } else { self.capture(selection, token: token, delivery: .quickCopy, restoreFocus: front) }
+                            } else { self.capture(selection, in: catalog, token: token, delivery: .quickCopy, restoreFocus: front) }
                         }
                     }
                     overlay.onMarkupFinish = { [weak self] submission in
                         self?.finishSelection(token: token, keepDraft: true) { [weak self] in
-                            self?.capture(submission.selection, token: token, delivery: .markup(submission))
+                            self?.capture(submission.selection, in: catalog, token: token, delivery: .markup(submission))
                         }
                     }
                     self.presentSelection(overlay)
@@ -177,8 +183,8 @@ final class CaptureCoordinator: NSObject {
             }
         }
     }
-    private func capture(_ selection: CaptureSelection, token: Int, delivery: Delivery = .editor, restoreFocus application: NSRunningApplication? = nil) {
-        backend.capture(selection) { [weak self] result in
+    private func capture(_ selection: CaptureSelection, in catalog: CaptureCatalog, token: Int, delivery: Delivery = .editor, restoreFocus application: NSRunningApplication? = nil) {
+        backend.capture(selection, in: catalog) { [weak self] result in
             guard let self, self.generation == token else { return }
             switch result {
             case .success(let image):

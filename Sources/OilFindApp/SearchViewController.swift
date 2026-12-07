@@ -309,6 +309,7 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
         let expired = hiddenAt.map { SearchQueryRetention.read(from: preferences).expired(hiddenAt: $0, now: clock()) } ?? false
         let resetScope = requestedScope != .all
         requestedScope = .all
+        filters.keyboardFocused = false
         if expired {
             searchField.editor.unmarkText()
             searchField.text = ""
@@ -359,6 +360,7 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
         supplementaryProvider?.userActivity(visible: view.window?.isVisible == true, typing: !preserveSelection)
         let composing = searchField.editor.hasMarkedText()
         let effective = SearchRoute.effectiveScope(searchField.text, requested: requestedScope, composing: composing)
+        if effective != .files { filters.keyboardFocused = false }
         if effective != scopes.scope {
             scopes.scope = effective; view.needsLayout = true
             refreshAdditionalFilter()
@@ -394,6 +396,7 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
     func stopSources() { applications.stop(); clipboard.stop(); currencyRates.stop() }
     func selectScope(_ scope: SearchScope) {
         if scope == .clipboard { _ = clipboard.search("") }
+        filters.keyboardFocused = false
         requestedScope = scope
         scopes.scope = scope; quickLook.close(); clipboardPreview?.close(); view.needsLayout = true
         refreshAdditionalFilter()
@@ -613,6 +616,14 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
         if command && event.keyCode == 44 { toggleSyntax(); return true }
         if syntaxVisible && event.keyCode == 53 { toggleSyntax(false); return true }
         if syntaxVisible { return false }
+        if modifiers == .option && event.keyCode == 125 && scopes.scope == .files {
+            filters.keyboardFocused = true
+            return true
+        }
+        if modifiers == .option && event.keyCode == 126 && filters.keyboardFocused {
+            filters.keyboardFocused = false
+            return true
+        }
         if [126, 125, 116, 121, 115, 119].contains(event.keyCode) { setBrowsing(true) }
         if event.keyCode == 49 && modifiers.isEmpty && browsingResults && previewWithSpace && canPreviewSelection {
             previewSelected(); return true
@@ -633,11 +644,23 @@ final class SearchViewController: NSViewController, NSWindowDelegate, NSMenuDele
         case 116: userNavigated = true; results.page(-1, extendingSelection: shift, repeatKey: event.isARepeat); return true
         case 121: userNavigated = true; results.page(1, extendingSelection: shift, repeatKey: event.isARepeat); return true
         case 36, 76: if command { revealSelected() } else { openSelected() }; return true
-        case 48:
-            if scopes.scope == .files { filters.cycle(flags.contains(.shift) ? -1 : 1) }
-            else { let index = SearchScope.allCases.firstIndex(of: scopes.scope)!; selectScope(SearchScope.allCases[(index + (flags.contains(.shift) ? 4 : 1)) % 5]) }
+        case 48 where modifiers.isEmpty || modifiers == .shift:
+            let step = shift ? -1 : 1
+            if filters.keyboardFocused {
+                filters.cycle(step)
+            } else {
+                // A file query can route All to Files without changing the chosen scope.
+                let scopes = SearchScope.allCases
+                let index = scopes.firstIndex(of: requestedScope) ?? 0
+                selectScope(scopes[(index + step + scopes.count) % scopes.count])
+            }
             return true
-        case 53: if quickLook.isVisible { quickLook.close() } else if clipboardPreview?.isVisible == true { clipboardPreview?.close() } else { hidePanel?() }; return true
+        case 53:
+            if quickLook.isVisible { quickLook.close() }
+            else if clipboardPreview?.isVisible == true { clipboardPreview?.close() }
+            else if filters.keyboardFocused { filters.keyboardFocused = false }
+            else { hidePanel?() }
+            return true
         default: break
         }
         guard command else { return false }

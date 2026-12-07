@@ -15,8 +15,8 @@ final class CaptureTests: XCTestCase {
         var hasPermission = true, permissionRequests = 0, stopped = 0
         var completion: ((Result<CaptureCatalog, Error>) -> Void)?
         func requestPermission() -> Bool { permissionRequests += 1; return hasPermission }
-        func catalog(completion: @escaping (Result<CaptureCatalog, Error>) -> Void) { self.completion = completion }
-        func capture(_ selection: CaptureSelection, completion: @escaping (Result<CGImage, Error>) -> Void) { XCTFail("Unexpected capture after cancellation") }
+        func catalog(freezingDisplays: Bool, completion: @escaping (Result<CaptureCatalog, Error>) -> Void) { self.completion = completion }
+        func capture(_ selection: CaptureSelection, in catalog: CaptureCatalog, completion: @escaping (Result<CGImage, Error>) -> Void) { XCTFail("Unexpected capture after cancellation") }
         func startStream(region: CGRect, frame: @escaping (CGImage) -> Void, failure: @escaping (Error) -> Void, completion: @escaping (Result<Void, Error>) -> Void) { XCTFail("Unexpected stream") }
         func stopStream() { stopped += 1 }
     }

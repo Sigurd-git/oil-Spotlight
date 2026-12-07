@@ -63,6 +63,7 @@ final class CaptureOverlayController {
             window.hidesOnDeactivate = false
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]; window.acceptsMouseMovedEvents = true; window.isReleasedWhenClosed = false
             let view = CaptureOverlayView(frame: CGRect(origin: .zero, size: display.frame.size)); view.controller = self
+            view.frozenImage = catalog.frozenDisplays[display.id]
             window.contentView = view; window.makeFirstResponder(view)
             windows.append(window); views.append(view); window.orderFrontRegardless()
         }
@@ -285,6 +286,7 @@ final class CaptureOverlayController {
 }
 private final class CaptureOverlayView: NSView {
     weak var controller: CaptureOverlayController?
+    var frozenImage: CGImage?
     var selection: CGRect?, label = L10n.text("capture.overlay.hint")
     var markup: CaptureMarkup?
     private var controls: CaptureSelectionControls?
@@ -384,13 +386,21 @@ private final class CaptureOverlayView: NSView {
     override func mouseDragged(with event: NSEvent) { controller?.drag(with: event) }
     override func mouseUp(with event: NSEvent) { controller?.up(with: event) }
     override func draw(_ dirtyRect: NSRect) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        if let frozenImage { context.draw(frozenImage, in: bounds) }
         NSColor.black.withAlphaComponent(0.22).setFill(); bounds.fill()
-        if let selection, let context = NSGraphicsContext.current?.cgContext {
-            // Fully transparent pixels in a nonopaque window let native clicks
-            // through to the app below, cancelling capture before mouseUp.
-            context.saveGState(); context.setBlendMode(.copy)
-            context.setFillColor(NSColor.black.withAlphaComponent(0.02).cgColor)
-            context.fill(selection); context.restoreGState()
+        if let selection {
+            context.saveGState()
+            context.clip(to: selection)
+            context.setBlendMode(.copy)
+            if let frozenImage {
+                context.draw(frozenImage, in: bounds)
+            } else {
+                // Keep nonzero alpha so live scrolling selection receives mouse events.
+                context.setFillColor(NSColor.black.withAlphaComponent(0.02).cgColor)
+                context.fill(selection)
+            }
+            context.restoreGState()
             if let markup {
                 context.saveGState()
                 context.clip(to: selection)

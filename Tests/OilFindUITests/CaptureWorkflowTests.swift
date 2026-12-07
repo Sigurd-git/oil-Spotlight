@@ -21,11 +21,17 @@ final class CaptureWorkflowTests: XCTestCase {
         var captureReply: ((Result<CGImage, Error>) -> Void)?
         var selections: [CaptureSelection] = []
         var beforeCapture: (() -> Void)?
+        var freezesDisplays: Bool?
+        var cropFrozenPixels = false
         func requestPermission() -> Bool { permissionRequests += 1; return hasPermission }
-        func catalog(completion: @escaping (Result<CaptureCatalog, Error>) -> Void) { catalogReply = completion }
-        func capture(_ selection: CaptureSelection, completion: @escaping (Result<CGImage, Error>) -> Void) {
+        func catalog(freezingDisplays: Bool, completion: @escaping (Result<CaptureCatalog, Error>) -> Void) {
+            freezesDisplays = freezingDisplays
+            catalogReply = completion
+        }
+        func capture(_ selection: CaptureSelection, in catalog: CaptureCatalog, completion: @escaping (Result<CGImage, Error>) -> Void) {
             beforeCapture?()
             selections.append(selection); captureReply = completion
+            if cropFrozenPixels { completion(Result { try catalog.image(for: selection) }) }
         }
         func startStream(region: CGRect, frame: @escaping (CGImage) -> Void, failure: @escaping (Error) -> Void, completion: @escaping (Result<Void, Error>) -> Void) { XCTFail("Unexpected stream") }
         func stopStream() {}
@@ -584,6 +590,34 @@ final class CaptureWorkflowTests: XCTestCase {
             }; recovered.fulfill()
         }
         wait(for: [recovered], timeout: 3)
+    }
+
+    func testQuickCaptureFreezesPixelsBeforeHidingSearchOrShowingOverlay() throws {
+        let backend = Backend(), board = pasteboard(), history = try history()
+        backend.cropFrozenPixels = true
+        var overlay: CaptureOverlayController?, searchHidden = false
+        let coordinator = CaptureCoordinator(clipboard: ClipboardHistory(snapshot: true), backend: backend, history: history,
+            defaults: defaults(), pasteboard: board, presentSelection: { overlay = $0 }, focusRestorer: { _ in })
+        coordinator.hideSearch = { searchHidden = true }
+        coordinator.onErrorMessage = { XCTFail($0) }
+        defer { coordinator.cancel() }
+
+        coordinator.run(.copyRegion)
+        XCTAssertEqual(backend.freezesDisplays, true)
+        XCTAssertFalse(searchHidden)
+        XCTAssertNil(overlay)
+        let display = CaptureDisplay(id: 1, frame: CGRect(x: -60, y: 8, width: 48, height: 32), scale: 1)
+        let frozen = try image()
+        backend.catalogReply?(.success(.init(displays: [display], windows: [], frozenDisplays: [1: frozen])))
+        XCTAssertTrue(searchHidden)
+        let selection = CGRect(x: -48, y: 14, width: 30, height: 22)
+        try XCTUnwrap(overlay).select(.region(selection))
+        waitFor { board.data(forType: .png) != nil && history.pending == 0 }
+        let raster = try CaptureRaster(data: XCTUnwrap(board.data(forType: .png)))
+        let pixels = try CapturePixels(raster.image())
+        XCTAssertEqual(pixels.width, 30)
+        XCTAssertEqual(pixels.height, 22)
+        XCTAssertEqual(Array(pixels.bytes.prefix(4)), Array(try CapturePixels(frozen).bytes.prefix(4)))
     }
     func testQuickCopyHonorsDisabledScreenshotHistory() throws {
         let backend = Backend(), board = pasteboard(), history = try history(), preferences = defaults()

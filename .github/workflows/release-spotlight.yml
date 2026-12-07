@@ -1,0 +1,115 @@
+name: Publish oil-spotlight
+
+on:
+  push:
+    tags:
+      - spotlight-v*
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oil-spotlight-release
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: github.repository == 'Sigurd-git/oil-Spotlight'
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      CI: "true"
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      commit: ${{ steps.version.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the fork branch and release tag
+        id: version
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          commit="$(git rev-parse HEAD)"
+          git merge-base --is-ancestor "$commit" origin/codex/spotlight-launcher
+          version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
+          test "$GITHUB_REF_NAME" = "spotlight-v$version"
+          printf 'version=%s\ncommit=%s\n' "$version" "$commit" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test the public macOS build
+        run: OILFIND_FREE=1 swift test
+      - name: Sign, notarize and verify the app
+        env:
+          OIL_SPOTLIGHT_TEAM_ID: ${{ vars.OIL_SPOTLIGHT_TEAM_ID }}
+          SIGNING_P12: ${{ secrets.OIL_SPOTLIGHT_SIGNING_P12_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.OIL_SPOTLIGHT_SIGNING_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.OIL_SPOTLIGHT_NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.OIL_SPOTLIGHT_NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.OIL_SPOTLIGHT_NOTARY_ISSUER }}
+        run: |
+          set -euo pipefail
+          : "${OIL_SPOTLIGHT_TEAM_ID:?Configure OIL_SPOTLIGHT_TEAM_ID}"
+          : "${SIGNING_P12:?Configure the Developer ID signing certificate}"
+          : "${SIGNING_PASSWORD:?Configure the signing certificate password}"
+          : "${NOTARY_KEY:?Configure the notarization API private key}"
+          : "${NOTARY_KEY_ID:?Configure the notarization API key ID}"
+          : "${NOTARY_ISSUER:?Configure the notarization API issuer}"
+          umask 077
+          key_dir="$(mktemp -d "$RUNNER_TEMP/spotlight-signing.XXXXXX")"
+          keychain="$key_dir/release.keychain-db"
+          cleanup() {
+            security delete-keychain "$keychain" 2>/dev/null || true
+            rm -rf "$key_dir"
+          }
+          trap cleanup EXIT
+          keychain_password="$(openssl rand -hex 24)"
+          printf '%s\n' "::add-mask::$keychain_password"
+          printf '%s' "$SIGNING_P12" | base64 -D > "$key_dir/signing.p12"
+          printf '%s\n' "$NOTARY_KEY" > "$key_dir/notary.p8"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security import "$key_dir/signing.p12" -k "$keychain" -P "$SIGNING_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+          identities="$(security find-identity -v -p codesigning "$keychain")"
+          OILFIND_SIGN_IDENTITY="$(awk -v team="$OIL_SPOTLIGHT_TEAM_ID" '/Developer ID Application:/ && index($0, "(" team ")") { print $2 }' <<< "$identities")"
+          [[ "$OILFIND_SIGN_IDENTITY" =~ ^[A-Fa-f0-9]{40}$ ]]
+          export OILFIND_SIGN_IDENTITY
+          export OILFIND_NOTARY_PROFILE=oil-spotlight
+          export OIL_SPOTLIGHT_NOTARY_KEYCHAIN="$keychain"
+          xcrun notarytool store-credentials "$OILFIND_NOTARY_PROFILE" --keychain "$keychain" \
+            --key "$key_dir/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
+          rm -f "$key_dir/signing.p12" "$key_dir/notary.p8"
+          unset SIGNING_P12 SIGNING_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER
+          scripts/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oil-spotlight-release
+          path: build/releases/${{ steps.version.outputs.version }}/
+          if-no-files-found: error
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: oil-spotlight-release
+          path: release
+      - name: Verify and publish the two release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGED_COMMIT: ${{ needs.package.outputs.commit }}
+        run: python3 scripts/publish-spotlight-release.py "$GITHUB_REF_NAME" "$PACKAGED_COMMIT" release

@@ -64,13 +64,13 @@ it.each(['zh', 'en'] as const)('keeps fork data boundaries alongside the upstrea
   const required = lang === 'zh'
     ? ['不读取文件正文', '最近搜索默认关闭', '最多 10 条查询以明文保存在本机', '剪贴板范围内的查询和提交剪贴板结果时的查询均不保存', '关闭设置会清空记录',
       '剪贴板记录默认关闭', '文件引用不备份原文件', '不自动做 OCR 或联网',
-      '不含金额、完整查询或私人数据', '不在键入时发送查询', '不检查或安装上游官方应用更新',
+      '不含金额、完整查询或私人数据', '不在键入时发送查询', '从本仓库的 GitHub Releases 检查更新',
       '保留打码前原图', '7 天、100 张', '不记录截图、窗口标题或剪贴板正文']
     : ['without reading file contents', 'Recent Searches is off by default', 'up to 10 queries are saved in plain text in local app preferences',
       'Clipboard-scope searches and searches submitted on a clipboard result are excluded', 'Turning the setting off clears the list',
       'Clipboard recording is off by default', 'file references do not back up files',
       'without automatic OCR or network access', 'no amount, full query or private data', 'without sending queries as you type',
-      'do not check for or install upstream official app updates', 'retains originals before redaction',
+      'checks its own GitHub Releases', 'retains originals before redaction',
       '7 days, 100 images', 'never screenshots, window titles or clipboard contents'];
   for (const boundary of required) expect(text).toContain(boundary);
   expect(text).toContain('16 MiB');

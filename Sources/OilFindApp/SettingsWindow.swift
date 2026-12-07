@@ -349,7 +349,7 @@ private struct UpdateSettingsRow: View {
             } else {
                 Text(L10n.text("update.forkHint")).font(.footnote).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Link(L10n.text("update.forkRepository"), destination: URL(string: "https://github.com/Sigurd-git/oil-Spotlight")!)
+                Link(L10n.text("update.openReleases"), destination: SpotlightRelease.releasesURL)
             }
             Text(UpdateManager.current.version.text).font(.footnote).foregroundStyle(.secondary)
         }

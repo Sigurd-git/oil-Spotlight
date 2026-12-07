@@ -15,6 +15,38 @@ final class LauncherInputTests: XCTestCase {
             isARepeat: false, keyCode: code))
     }
 
+    func testTabCyclesScopesAndOnlyCyclesFileTypesAfterExplicitEntry() throws {
+        let controller = SearchViewController(snapshot: true)
+        try controller.prepareLauncherSnapshot(SearchSnapshot(raw: "", scope: .all))
+        controller.filters.select(4, notify: false)
+        let tab = try key(48, flags: [])
+        let reverseTab = try key(48, flags: .shift)
+        for scope in [SearchScope.apps, .files, .settings, .clipboard, .all] {
+            XCTAssertTrue(controller.handleKey(tab))
+            XCTAssertEqual(controller.scopes.scope, scope)
+            XCTAssertEqual(controller.filters.options.kind, 4)
+        }
+        controller.selectScope(.files)
+        XCTAssertTrue(controller.handleKey(try key(125, flags: .option)))
+        XCTAssertTrue(controller.filters.keyboardFocused)
+        XCTAssertTrue(controller.handleKey(tab))
+        XCTAssertEqual(controller.scopes.scope, .files)
+        XCTAssertEqual(controller.filters.options.kind, 5)
+        XCTAssertTrue(controller.handleKey(reverseTab))
+        XCTAssertEqual(controller.filters.options.kind, 4)
+        XCTAssertTrue(controller.handleKey(try key(126, flags: .option)))
+        XCTAssertTrue(controller.handleKey(reverseTab))
+        XCTAssertEqual(controller.scopes.scope, .apps)
+        XCTAssertFalse(controller.filters.keyboardFocused)
+
+        controller.selectScope(.files)
+        XCTAssertTrue(controller.handleKey(try key(125, flags: .option)))
+        controller.hidePanel = { XCTFail("Esc should return to scopes first") }
+        XCTAssertTrue(controller.handleKey(try key(53, flags: [])))
+        XCTAssertFalse(controller.filters.keyboardFocused)
+        XCTAssertEqual(controller.scopes.scope, .files)
+    }
+
     func testCommandBackspaceClearsWholeQueryWithoutDeletingClipboardSelection() throws {
         let controller = SearchViewController(snapshot: true)
         let entry = ClipboardEntry(text: "Synthetic note")

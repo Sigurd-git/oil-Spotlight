@@ -7,8 +7,14 @@ case "${1:-}" in
     *) printf '%s\n' 'Usage: scripts/uninstall.sh [--purge]' >&2; exit 2 ;;
 esac
 
+apps=(/Applications/oil-spotlight.app)
+legacy='/Applications/Oil Find.app'
+if [[ -d "$legacy" && ! -L "$legacy" &&
+        "$(/usr/libexec/PlistBuddy -c 'Print :OilFindUpdateChannel' "$legacy/Contents/Info.plist" 2>/dev/null)" == spotlight-fork ]]; then
+    apps+=("$legacy")
+fi
 printf '%s\n' 'The following will be deleted:' \
-    '/Applications/Oil Find.app' \
+    "${apps[@]}" \
     "$HOME/Library/Application Support/Oil Find" \
     'Settings: com.oiloil.find' \
     'Legacy authorization item: com.oiloil.find.trial' \
@@ -31,12 +37,12 @@ if pgrep -x OilFind >/dev/null; then
     if kill -0 "$QUIT_REQUEST_PID" 2>/dev/null; then kill "$QUIT_REQUEST_PID" 2>/dev/null || true; fi
     wait "$QUIT_REQUEST_PID" 2>/dev/null || true
     if pgrep -x OilFind >/dev/null; then
-        printf '%s\n' 'Oil Find did not quit within 5 seconds.' >&2
+        printf '%s\n' 'oil-spotlight did not quit within 5 seconds.' >&2
         exit 1
     fi
 fi
 
-rm -rf "/Applications/Oil Find.app" "$HOME/Library/Application Support/Oil Find"
+rm -rf "${apps[@]}" "$HOME/Library/Application Support/Oil Find"
 # Retain both opt-in evaluation anchors across a normal reinstall.
 PRO_EVALUATION_START="$(defaults read com.oiloil.find proEvaluationStartedAt 2>/dev/null || true)"
 PRO_EVALUATION_SEEN="$(defaults read com.oiloil.find proEvaluationLastSeenAt 2>/dev/null || true)"

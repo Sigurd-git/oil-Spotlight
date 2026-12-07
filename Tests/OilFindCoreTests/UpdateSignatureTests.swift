@@ -45,6 +45,19 @@ final class UpdateSignatureTests: XCTestCase {
         XCTAssertTrue(signing.developerIDSources.isEmpty)
     }
 
+    func testSpotlightDoesNotTrustTheUpstreamSigningFallback() throws {
+        let signing = CodeSigning()
+        signing.running = try makeRequirement("identifier \"running\"")
+        signing.developerID = try makeRequirement("identifier \"developer\"")
+        signing.developerIDValid = true
+        let verifier = SystemUpdateSignature(codeSigning: signing, allowsUpstreamMigration: false)
+        XCTAssertThrowsError(try verifier.validate(URL(fileURLWithPath: "/test/oil-spotlight.app"))) {
+            XCTAssertEqual($0 as? UpdateFailure, .signature)
+        }
+        XCTAssertEqual(signing.legacyAttempts, 1)
+        XCTAssertTrue(signing.developerIDSources.isEmpty)
+    }
+
     func testCandidateIsRejectedWhenNeitherIdentityMatches() throws {
         let signing = CodeSigning()
         signing.running = try makeRequirement("identifier \"running\"")

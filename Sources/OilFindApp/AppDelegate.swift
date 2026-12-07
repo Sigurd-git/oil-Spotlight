@@ -52,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { NSApp.terminate(nil) }
             return
         }
+        UpdateManager.shared.canRelaunch = { [weak self] in self?.capture.preventsTermination == false }
         UpdateManager.shared.start()
         UpdateManager.shared.onChange = { [weak self] in self?.refreshUpdateMenu() }
         NSApp.setActivationPolicy(.accessory)
@@ -335,7 +336,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let update = UpdateManager.shared
         checkUpdateItem?.isHidden = !update.supportsAppUpdates
         checkUpdateItem?.isEnabled = update.supportsAppUpdates && update.canCheck
-        updateItem?.isHidden = !update.supportsAppUpdates || update.manifest == nil
+        updateItem?.isHidden = !update.supportsAppUpdates || update.manifest == nil || update.state == .requiresNewerSystem
         updateItem?.title = update.menuTitle
         updateItem?.isEnabled = update.supportsAppUpdates && !update.state.busy
         quitItem?.isEnabled = !update.preventsTermination

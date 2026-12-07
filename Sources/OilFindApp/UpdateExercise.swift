@@ -27,6 +27,9 @@ enum UpdateExercise {
             exit(0)
         }
         guard let url = URL(string: try value("--manifest")) else { throw UpdateFailure.other }
+        let spotlight = Bundle.main.object(forInfoDictionaryKey: "OilFindUpdateChannel") as? String == SpotlightRelease.channel
+        let installer = UpdateInstaller(application: application, current: UpdateManager.current,
+            files: SystemUpdateFiles(spotlight: spotlight), signature: SystemUpdateSignature(allowsUpstreamMigration: !spotlight))
         Task { @MainActor in
             var archive: URL?
             defer { if let archive { try? FileManager.default.removeItem(at: archive.deletingLastPathComponent()) } }
@@ -38,14 +41,14 @@ enum UpdateExercise {
                 let downloaded = try await client.download(manifest) { _ in }
                 archive = downloaded
                 let installation = try await Task.detached {
-                    try UpdateInstaller(application: application, current: UpdateManager.current).install(archive: downloaded, manifest: manifest)
+                    try installer.install(archive: downloaded, manifest: manifest)
                 }.value
                 do {
                     var restartArguments = ["--update-e2e-restarted", output.path]
                     if arguments.contains("--fail-new-startup") { restartArguments.append("--fail-new-startup") }
                     try UpdateRelauncher().startWaiting(for: ProcessInfo.processInfo.processIdentifier, installation: installation, arguments: restartArguments)
                 } catch {
-                    try UpdateInstaller(application: application, current: UpdateManager.current).rollback(installation)
+                    try installer.rollback(installation)
                     throw UpdateFailure.other
                 }
                 try write(output, phase: "restarting")

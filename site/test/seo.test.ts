@@ -84,15 +84,14 @@ describe.each(['zh', 'en'] as const)('rendered structured data (%s)', lang => {
     expect(matches).toHaveLength(1);
     return { html, schema: JSON.parse(matches[0][1]) };
   }
-  it('marks up the app with current release, download and localized free/Pro offers', () => {
+  it('marks up the fork app and its GitHub release page', () => {
     const { schema } = render('home');
     expect(schema['@context']).toBe('https://schema.org');
     const app = schema['@graph'].find((entity: { '@type': string }) => entity['@type'] === 'SoftwareApplication');
-    expect(app).toMatchObject({ name: 'Oil Find', operatingSystem: 'macOS 14+', applicationCategory: 'UtilitiesApplication',
-      softwareVersion: releases[0].version, downloadUrl: siteURL + '/downloads/Oil-Find.zip', image: siteURL + '/assets/icon.png' });
+    expect(app).toMatchObject({ name: 'oil-spotlight', operatingSystem: 'macOS 14+', applicationCategory: 'UtilitiesApplication',
+      downloadUrl: 'https://github.com/Sigurd-git/oil-Spotlight/releases', image: siteURL + '/assets/icon.png' });
     expect(app.offers).toMatchObject([
       { '@type': 'Offer', price: 0, priceCurrency: lang === 'zh' ? 'CNY' : 'USD' },
-      { '@type': 'Offer', price: lang === 'zh' ? 49 : 9.99, priceCurrency: lang === 'zh' ? 'CNY' : 'USD', url: siteURL + pagePath(lang, 'pro') },
     ]);
   });
   it('renders the two verbatim footer questions first and uses all visible answers in the home FAQ', () => {

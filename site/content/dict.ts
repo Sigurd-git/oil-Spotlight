@@ -1,5 +1,3 @@
-import updateManifest from '@/public/updates/latest-v2.json';
-
 export type Language = 'zh' | 'en';
 
 export interface HomeItem {
@@ -94,7 +92,8 @@ interface LandingCopy {
   scopeOfflineNote: string;
 }
 
-export const GITHUB_URL = 'https://github.com/oil-oil/oil-find';
+export const GITHUB_URL = 'https://github.com/Sigurd-git/oil-Spotlight';
+export const RELEASES_URL = GITHUB_URL + '/releases';
 
 export const dict: Record<Language, LandingCopy> = {
   zh: {
@@ -102,7 +101,7 @@ export const dict: Record<Language, LandingCopy> = {
     captureBody: '选区、窗口、鼠标所在屏幕和手动滚动长截图；选区可重新选择，编辑器重选保留原文档。箭头、文字、画笔、高亮、马赛克、实色遮挡、裁剪、Emoji、贴纸及素材复用。普通截图先编辑，再复制、PNG / JPEG 保存或钉住；直接截图模式松开鼠标后复制，不打开编辑器。已有图片与剪贴板图片也可继续编辑。识字由用户主动执行，在本机使用 Vision。',
     capturePrivacy: '独立截图历史默认加密保存 7 天、100 张，最多 256 MiB；可编辑历史保留打码前原图，导出文件只含合并后的像素。钉图文仅在本次运行显示。此图是合成应用快照，网站不会截取屏幕。',
     captureShortcut: '⌘⇧4 选区并编辑；⌃⇧⌘4 直接复制截图。两者可分别设置；如被系统截屏占用，在设置 → 截图查看冲突引导，搜索命令和菜单栏仍可用。首次捕获需要本人授予屏幕录制权限。',
-    title: 'Oil Find：文件、应用、剪贴板，一处搜索',
+    title: 'oil-spotlight：文件、应用、剪贴板，一处搜索',
     description: '按 ⌘Space 打开 macOS 搜索面板。搜索文件、应用与本地 Claude Code、Codex、WorkBuddy 对话，选择性保存剪贴板文本、链接、图片和本地文件路径引用，离线计算和单位换算；网页搜索只在你提交时打开。免费版采用 MIT 许可证并始终免费；Pro 是独立的闭源付费扩展。',
     'nav.speed': '功能', 'nav.syntax': '语法', 'nav.github': 'GitHub', 'nav.download': '下载', 'nav.lang': 'EN',
     lead: ['文件、应用、剪贴板，', '一处搜索'],
@@ -118,10 +117,10 @@ export const dict: Record<Language, LandingCopy> = {
     'speed.fine': '下面的范围演示只使用网页内置的合成样例，不会读取你的文件、剪贴板或搜索历史。',
     'syn.h': '想找得更准，就多写一点',
     'syn.sub': '点一行，把它填进上面的搜索框。',
-    'note.privacy.h': '隐私', 'note.privacy': '文件引擎只读取名称、大小和修改时间。启用 AI 会话搜索后，会读取所选来源保存在本机的对话标题与正文，并在本机建立独立索引，不会上传。Pro 的图片与文档内容处理也在本机完成。剪贴板记录默认关闭，启用后保存获准的文本、链接、粘贴板图片和本地文件/文件夹路径引用，在本机加密并由钥匙串保护；图片保留原始编码内容，不自动做 OCR 或联网，可主动在截图工具中识字，单图最多 16 MiB、6400 万像素，历史总量最多 32 MiB；Finder 复制图片文件仍只保存路径，不读取正文。敏感、临时、自动生成标记、来源应用排除及尚未生成的文件承诺限制继续生效。汇率来源只接收固定的公开币种列表，不发送金额或完整查询。网页搜索只在你选择并提交后打开；fork 构建不连接上游官方应用更新服务。独立截图历史和素材使用派生密钥加密；可编辑历史保留打码前原图，导出仅含最终像素。截图历史默认 7 天、100 张、256 MiB，可关闭。屏幕录制只在主动截图时请求，钉图文退出后不恢复。',
+    'note.privacy.h': '隐私', 'note.privacy': '文件引擎只读取名称、大小和修改时间。启用 AI 会话搜索后，会读取所选来源保存在本机的对话标题与正文，并在本机建立独立索引，不会上传。Pro 的图片与文档内容处理也在本机完成。剪贴板记录默认关闭，启用后保存获准的文本、链接、粘贴板图片和本地文件/文件夹路径引用，在本机加密并由钥匙串保护；图片保留原始编码内容，不自动做 OCR 或联网，可主动在截图工具中识字，单图最多 16 MiB、6400 万像素，历史总量最多 32 MiB；Finder 复制图片文件仍只保存路径，不读取正文。敏感、临时、自动生成标记、来源应用排除及尚未生成的文件承诺限制继续生效。汇率来源只接收固定的公开币种列表，不发送金额或完整查询。网页搜索只在你选择并提交后打开；oil-spotlight 从本仓库的 GitHub Releases 检查更新。独立截图历史和素材使用派生密钥加密；可编辑历史保留打码前原图，导出仅含最终像素。截图历史默认 7 天、100 张、256 MiB，可关闭。屏幕录制只在主动截图时请求，钉图文退出后不恢复。',
     'source.download': '下载 macOS 版',
     'source.github': '在 GitHub 上查看',
-    'note.open.h': '第一次打开', 'note.open': '官网提供的上游正式版已使用 Developer ID 签名并通过 Apple 公证。签名身份更换后，macOS 可能会要求重新授予完全磁盘访问权限。Spotlight fork 的本地构建须以各自产物的签名与公证检查结果为准。',
+    'note.open.h': '第一次打开', 'note.open': 'oil-spotlight 的公开发行包使用 Developer ID 签名并通过 Apple 公证。从不同签名的本地版本迁移后，macOS 可能会要求重新授权。',
     'note.opensource.h': '开源', 'note.opensource': '免费版的代码在 GitHub 上，MIT 许可证，欢迎提问题和改进。Pro 功能不开源。',
     'note.fda.h': '完全磁盘访问', 'note.fda': '可选。不开也能用，只是搜不到邮件和其他应用的数据。',
     'legal.github': 'GitHub', 'legal.download': '下载 macOS 版',
@@ -155,7 +154,7 @@ export const dict: Record<Language, LandingCopy> = {
     scopeEngines: ['DuckDuckGo', 'Google', 'Bing'],
     scopeOfflineNote: '普通计算与单位换算离线完成；应用汇率换算是单独开关。此网站演示不联网。网页搜索不会随键入发送内容。',
     home: [
-      { icon: 'download', name: '下载 Oil Find', path: '免费开源。macOS 14 及以上，Apple 芯片', meta: updateManifest.version, meta2: '1.5 MB', act: { href: '/downloads/Oil-Find.zip' } },
+      { icon: 'download', name: '下载 oil-spotlight', path: '免费开源。macOS 14 及以上，Apple 芯片', meta: 'GitHub', act: { href: RELEASES_URL } },
       { icon: 'timer', name: '一个面板，多种搜索范围', path: '文件、应用、设置、剪贴板、本地 AI 对话、离线计算和网页搜索', meta: '范围', act: { scroll: 'scopes' } },
       { icon: 'pinyin', name: '拼音也能搜', path: '输入 <code>wd</code> 找到「文档」，输入 <code>xmwd</code> 找到「项目文档」', meta: '中文', act: { fill: 'wd' } },
       { icon: 'live', name: '剪贴板由你决定', path: '默认关闭；文本、链接、图片和文件路径引用在本机加密保存，可暂停或清空', meta: '选择启用', act: { scroll: 'scopes' } },
@@ -176,8 +175,8 @@ export const dict: Record<Language, LandingCopy> = {
     captureBody: 'Capture a region, window, the display under the pointer or a manually scrolled page. Reselect before capturing or from the editor while keeping your document. Add arrows, text, pen strokes, highlights, mosaic, solid redaction, crop, Emoji, stickers and reusable materials. Regular capture opens the editor; quick capture copies on mouse release without editing. Existing images and clipboard pictures can be edited too. Vision OCR runs on this Mac only when requested.',
     capturePrivacy: 'Independent screenshot history is encrypted, with defaults of 7 days, 100 images and 256 MiB. Editable history retains originals before redaction; exports contain flattened pixels only. Pins last for this session. This is a synthetic app snapshot; the website does not capture your screen.',
     captureShortcut: '⌘⇧4 selects and edits; ⌃⇧⌘4 copies directly. Configure each separately. If macOS uses a shortcut, Settings → Capture explains how to resolve it; search commands and the menu bar still work. The first capture requires your Screen Recording authorization.',
-    title: 'Oil Find: files, apps and clipboard in one search panel',
-    description: '⌘Space searches files, apps and local Claude Code, Codex, WorkBuddy chats. Opt-in encrypted clipboard history; web opens on submit. Fork skips upstream updates.',
+    title: 'oil-spotlight: files, apps and clipboard in one search panel',
+    description: 'Find files, apps and local AI chats with ⌘Space on macOS. Encrypted clipboard history, quick screenshots and updates via GitHub Releases.',
     'nav.speed': 'Features', 'nav.syntax': 'Syntax', 'nav.github': 'GitHub', 'nav.download': 'Download', 'nav.lang': '中文',
     lead: ['Files, apps and clipboard, ', 'in one search panel'],
     placeholder: 'Try it here: wd, png, readme',
@@ -192,10 +191,10 @@ export const dict: Record<Language, LandingCopy> = {
     'speed.fine': 'The scope demo below uses built-in synthetic examples only. It never reads your files, clipboard or search history.',
     'syn.h': 'Write a little more to find exactly that',
     'syn.sub': 'Click a row to try it in the search field above.',
-    'note.privacy.h': 'Privacy', 'note.privacy': 'The file engine reads names, sizes and modification dates only. When AI conversation search is enabled, selected sources’ locally saved titles and body text are read into a separate local index and never uploaded. Pro image and document processing also stays on your Mac. Clipboard history is off by default; when enabled, it saves eligible text, links, clipboard images and path references to local files and folders, encrypted locally and protected with Keychain. Images retain their original encoded bytes; they are not automatically OCR-processed or sent over the network; local OCR is available when explicitly requested, and each image is limited to 16 MiB and 64 megapixels within a 32 MiB history cap. Finder copies of image files remain path references and are not read. File references store paths without backing up files or reading contents. Concealed, transient and autogenerated markers, source app exclusions and ungenerated file-promise exclusions still apply. Currency requests contain only a fixed list of public currency pairs, never the amount or full query. Web search opens only after you choose and submit; fork builds do not connect to the upstream official app-update service. Independent screenshot history and materials are encrypted with derived keys. Editable history retains originals before redaction; exports contain flattened pixels only. Defaults are 7 days, 100 images and 256 MiB, and recording can be disabled. Screen Recording is requested only on capture; pins are not restored after exit.',
+    'note.privacy.h': 'Privacy', 'note.privacy': 'The file engine reads names, sizes and modification dates only. When AI conversation search is enabled, selected sources’ locally saved titles and body text are read into a separate local index and never uploaded. Pro image and document processing also stays on your Mac. Clipboard history is off by default; when enabled, it saves eligible text, links, clipboard images and path references to local files and folders, encrypted locally and protected with Keychain. Images retain their original encoded bytes; they are not automatically OCR-processed or sent over the network; local OCR is available when explicitly requested, and each image is limited to 16 MiB and 64 megapixels within a 32 MiB history cap. Finder copies of image files remain path references and are not read. File references store paths without backing up files or reading contents. Concealed, transient and autogenerated markers, source app exclusions and ungenerated file-promise exclusions still apply. Currency requests contain only a fixed list of public currency pairs, never the amount or full query. Web search opens only after you choose and submit; oil-spotlight checks its own GitHub Releases for updates. Independent screenshot history and materials are encrypted with derived keys. Editable history retains originals before redaction; exports contain flattened pixels only. Defaults are 7 days, 100 images and 256 MiB, and recording can be disabled. Screen Recording is requested only on capture; pins are not restored after exit.',
     'source.download': 'Download for macOS',
     'source.github': 'View on GitHub',
-    'note.open.h': 'Opening it the first time', 'note.open': 'The official upstream release offered on this website is signed with Developer ID and notarized by Apple. A changed signing identity may require granting Full Disk Access again. Local Spotlight fork builds depend on their own artifact signature and notarization checks.',
+    'note.open.h': 'Opening it the first time', 'note.open': 'Official oil-spotlight releases are signed with Developer ID and notarized by Apple. macOS may request permissions again when upgrading from a differently signed local build.',
     'note.opensource.h': 'Open source', 'note.opensource': 'The free version’s code is on GitHub under the MIT license. Issues and pull requests are welcome. Pro features are not open source.',
     'note.fda.h': 'Full Disk Access', 'note.fda': 'Optional. Without it, Mail and other apps’ data can’t be searched.',
     'legal.github': 'GitHub', 'legal.download': 'Download for macOS',
@@ -230,7 +229,7 @@ export const dict: Record<Language, LandingCopy> = {
     scopeEngines: ['DuckDuckGo', 'Google', 'Bing'],
     scopeOfflineNote: 'Ordinary calculations and unit conversions run offline; currency conversion is a separate app setting. This website demo makes no network requests. Web search does not send text while you type.',
     home: [
-      { icon: 'download', name: 'Download Oil Find', path: 'Free and open source. macOS 14 or later, Apple silicon', meta: updateManifest.version, meta2: '1.5 MB', act: { href: '/downloads/Oil-Find.zip' } },
+      { icon: 'download', name: 'Download oil-spotlight', path: 'Free and open source. macOS 14 or later, Apple silicon', meta: 'GitHub', act: { href: RELEASES_URL } },
       { icon: 'timer', name: 'One panel, several search scopes', path: 'Files, apps, settings, clipboard, local AI conversations, offline calculations and web search', meta: 'Scopes', act: { scroll: 'scopes' } },
       { icon: 'pinyin', name: 'Pinyin search', path: 'Type <code>wd</code> to find 文档, <code>xmwd</code> to find 项目文档', meta: 'Chinese', act: { fill: 'wd' } },
       { icon: 'live', name: 'Clipboard on your terms', path: 'Off by default; text, links, images and file path references are encrypted locally, with pause and clear controls', meta: 'Opt in', act: { scroll: 'scopes' } },
@@ -275,8 +274,8 @@ export const recoverCopy = {
 };
 
 export const commonCopy = {
-  brand: 'Oil Find',
-  copyright: '© 2026 Oil Find',
+  brand: 'oil-spotlight',
+  copyright: '© 2026 oil-spotlight',
   shortcutLabel: 'Command Space',
   searchLabel: 'Search',
   loadingLabel: 'Loading',

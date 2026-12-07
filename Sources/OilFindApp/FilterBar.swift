@@ -9,6 +9,14 @@ final class FilterBar: FlippedView, NSMenuDelegate {
         NSColor.controlAccentColor.withAlphaComponent(Theme.dark(view) ? 0.26 : 0.15)
     }
     private var laidOut = false
+    var keyboardFocused = false {
+        didSet {
+            guard keyboardFocused != oldValue else { return }
+            capsule.layer?.borderWidth = keyboardFocused ? 1.5 : 0
+            capsule.layer?.borderColor = NSColor.controlAccentColor.cgColor
+            setAccessibilityHelp(keyboardFocused ? L10n.text("filter.keyboardExit") : nil)
+        }
+    }
     private(set) var additionalSelected = false
     var additionalTitle: String? {
         didSet {
@@ -31,6 +39,7 @@ final class FilterBar: FlippedView, NSMenuDelegate {
     override init(frame: NSRect) {
         super.init(frame: frame)
         addSubview(capsule)
+        capsule.layer?.cornerRadius = capsule.radius
         for (i, name) in Self.names.enumerated() {
             let button = ChromeButton(L10n.text("filter." + name), style: .filter, size: 12.5, weight: .medium)
             button.onPress = { [weak self] in self?.select(i) }

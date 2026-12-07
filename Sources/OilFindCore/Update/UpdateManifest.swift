@@ -65,6 +65,7 @@ public struct UpdateVersion: Equatable, Comparable {
 
 public enum UpdateFailure: String, Error {
     case network, integrity, signature, permission, other
+    case noRelease, releaseBehind, releaseIncomplete, captureBusy
 }
 
 public struct UpdateManifest: Codable, Equatable {

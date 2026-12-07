@@ -1,6 +1,5 @@
-import { dict, footerQuestions, pagePath, proCopy, type Language } from '@/content/dict';
+import { dict, footerQuestions, pagePath, proCopy, RELEASES_URL, type Language } from '@/content/dict';
 import { everythingCopy } from '@/content/search-reference';
-import { releases } from '@/content/releases';
 import { siteURL } from './metadata';
 
 export function faqSchema(questions: { q: string; a: string }[]) {
@@ -20,13 +19,12 @@ export function pageStructuredData(lang: Language, page: 'home' | 'pro' | 'every
     '@context': 'https://schema.org',
     '@graph': [
       {
-        '@type': 'SoftwareApplication', name: 'Oil Find', description: dict[lang].description,
+        '@type': 'SoftwareApplication', name: 'oil-spotlight', description: dict[lang].description,
         url: siteURL + pagePath(lang), operatingSystem: 'macOS 14+', applicationCategory: 'UtilitiesApplication',
-        downloadUrl: `${siteURL}/downloads/Oil-Find.zip`, softwareVersion: releases[0].version,
+        downloadUrl: RELEASES_URL,
         image: `${siteURL}/assets/icon.png`,
         offers: [
-          { '@type': 'Offer', name: lang === 'zh' ? 'Oil Find 免费版' : 'Oil Find Free', price: 0, priceCurrency: lang === 'zh' ? 'CNY' : 'USD', url: `${siteURL}/downloads/Oil-Find.zip` },
-          { '@type': 'Offer', name: 'Oil Find Pro', price: lang === 'zh' ? 49 : 9.99, priceCurrency: lang === 'zh' ? 'CNY' : 'USD', url: siteURL + pagePath(lang, 'pro') },
+          { '@type': 'Offer', name: 'oil-spotlight', price: 0, priceCurrency: lang === 'zh' ? 'CNY' : 'USD', url: RELEASES_URL },
         ],
       },
       faqSchema(footerQuestions(lang)),

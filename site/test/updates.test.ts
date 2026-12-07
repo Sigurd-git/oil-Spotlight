@@ -54,7 +54,7 @@ describe('updates and release notes', () => {
     }
   });
 
-  it.skipIf(process.platform !== 'darwin')('generates a matching manifest and refuses a release without notes', () => {
+  it('generates a matching manifest and refuses a release without notes', () => {
     const directory = mkdtempSync(join(tmpdir(), 'oilfind-manifest-'));
     try {
       const plist = join(directory, 'Info.plist'), archive = join(directory, 'test.zip'), output = join(directory, 'latest.json');
@@ -70,5 +70,27 @@ describe('updates and release notes', () => {
       expect(existsSync(output)).toBe(false);
       expect(existsSync(output + '.tmp')).toBe(false);
     } finally { rmSync(directory, { recursive: true, force: true }); }
+  });
+
+  it('binds the fork manifest to the versioned archive on its own GitHub release', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'spotlight-manifest-'));
+    try {
+      const plist = new URL('../../Resources/Info.plist', import.meta.url).pathname;
+      const release = releases[0];
+      const archive = join(directory, `oil-spotlight-${release.version}.zip`);
+      const output = join(directory, 'oil-spotlight-update.json');
+      const script = new URL('../../scripts/generate-update-manifest.mjs', import.meta.url).pathname;
+      writeFileSync(archive, 'fork archive');
+      execFileSync(process.execPath, ['--experimental-strip-types', script, plist, archive, output], { stdio: 'pipe' });
+      expect(JSON.parse(readFileSync(output, 'utf8'))).toMatchObject({
+        version: release.version,
+        url: `https://github.com/Sigurd-git/oil-Spotlight/releases/download/spotlight-v${release.version}/oil-spotlight-${release.version}.zip`,
+        size: 12,
+        sha256: createHash('sha256').update('fork archive').digest('hex'),
+        notes: release.notes,
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });

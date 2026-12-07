@@ -9,13 +9,19 @@ final class ScopeBar: FlippedView {
         for scope in SearchScope.allCases {
             let button = ChromeButton(scope.title, style: .filter, size: 12.5, weight: .medium)
             button.onPress = { [weak self] in self?.scope = scope; self?.onChange?(scope) }
-            button.toolTip = "⌘" + String(SearchScope.allCases.firstIndex(of: scope)!)
             buttons.append(button); addSubview(button)
+        }
+        localize()
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    func localize() {
+        for (index, entry) in zip(buttons, SearchScope.allCases).enumerated() {
+            let (button, value) = entry
+            button.title = value.title
+            button.toolTip = value == .files ? "⌘\(index) · " + L10n.text("filter.keyboardEnter") : "⌘\(index)"
         }
         refresh()
     }
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-    func localize() { for (button, scope) in zip(buttons, SearchScope.allCases) { button.title = scope.title }; refresh() }
     private func refresh() { for (button, value) in zip(buttons, SearchScope.allCases) { button.active = value == scope }; needsLayout = true }
     override func layout() {
         super.layout(); var x: CGFloat = 18

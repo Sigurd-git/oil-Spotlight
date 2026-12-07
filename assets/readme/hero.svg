@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-labelledby="title desc">
-  <title id="title">Oil Find：文件、应用和剪贴板，一处搜索</title>
+  <title id="title">oil-spotlight：文件、应用和剪贴板，一处搜索</title>
   <desc id="desc">默认按 Command Space 打开 macOS 搜索面板；可选文件、应用、剪贴板、离线计算和网页搜索范围。网页内容只用于演示。</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
@@ -28,7 +28,7 @@
     </g>
     </g>
     <text x="0" y="158" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="19" letter-spacing="1" fill="#8a8f98">macOS 原生搜索面板</text>
-    <text x="-4" y="236" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="88" font-weight="700" letter-spacing="-2" fill="#1d1d1f">Oil Find</text>
+    <text x="-4" y="236" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="88" font-weight="700" letter-spacing="-2" fill="#1d1d1f">oil-spotlight</text>
     <text x="0" y="288" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="25" fill="#4a4e57">文件、应用、剪贴板，一处搜索。</text>
     <text x="0" y="324" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="25" fill="#4a4e57">计算离线完成，网页搜索由你发起。</text>
     <text x="0" y="368" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" fill="#8a8f98">⌘Space  ·  Apple 芯片  ·  开源 · MIT</text>

@@ -3,11 +3,12 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APPLICATIONS_DIR="${OILFIND_INSTALL_DIR:-/Applications}"
-APP_NAME='Oil Find.app'
+APP_NAME='oil-spotlight.app'
 BUNDLE_ID='com.oiloil.find'
 PROCESS_NAME='OilFind'
 SOURCE_APP="$PROJECT_DIR/build/$APP_NAME"
 DESTINATION="$APPLICATIONS_DIR/$APP_NAME"
+LEGACY_PATH="$APPLICATIONS_DIR/Oil Find.app"
 
 "$PROJECT_DIR/scripts/build-app.sh"
 [[ -d "$SOURCE_APP" ]] || { printf 'Built app is missing: %s\n' "$SOURCE_APP" >&2; exit 1; }
@@ -15,6 +16,17 @@ DESTINATION="$APPLICATIONS_DIR/$APP_NAME"
 # Refuse to replace another app bundle or a bundle with an unexpected identity.
 bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$SOURCE_APP/Contents/Info.plist")
 [[ "$bundle_id" == "$BUNDLE_ID" ]] || { printf 'Unexpected app bundle identifier: %s\n' "$bundle_id" >&2; exit 1; }
+
+previous="$DESTINATION"
+if [[ -e "$DESTINATION" || -L "$DESTINATION" ]]; then
+    [[ ! -L "$DESTINATION" && "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$DESTINATION/Contents/Info.plist")" == "$BUNDLE_ID" ]] || {
+        printf 'Unexpected app at the installation path: %s\n' "$DESTINATION" >&2; exit 1;
+    }
+elif [[ -d "$LEGACY_PATH" && ! -L "$LEGACY_PATH" &&
+        "$(/usr/libexec/PlistBuddy -c 'Print :OilFindUpdateChannel' "$LEGACY_PATH/Contents/Info.plist" 2>/dev/null)" == spotlight-fork &&
+        "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$LEGACY_PATH/Contents/Info.plist")" == "$BUNDLE_ID" ]]; then
+    previous="$LEGACY_PATH"
+fi
 
 if pgrep -x "$PROCESS_NAME" >/dev/null; then
     osascript -e "quit app id \"$BUNDLE_ID\"" &
@@ -44,7 +56,7 @@ cleanup() {
     if [[ -e "$stage" ]]; then rm -rf "$stage"; fi
     if [[ $status -ne 0 && -e "$backup" ]]; then
         if [[ -e "$DESTINATION" ]]; then rm -rf "$DESTINATION"; fi
-        mv "$backup" "$DESTINATION" || {
+        mv "$backup" "$previous" || {
             printf 'Install failed; previous app is preserved at %s\n' "$backup" >&2
             exit "$status"
         }
@@ -65,7 +77,7 @@ codesign --verify --deep --strict "$stage"
     exit 1
 }
 
-if [[ -e "$DESTINATION" ]]; then mv "$DESTINATION" "$backup"; fi
+if [[ -e "$previous" ]]; then mv "$previous" "$backup"; fi
 mv "$stage" "$DESTINATION" || exit 1
 promoted=1
 codesign --verify --deep --strict "$DESTINATION" || exit 1

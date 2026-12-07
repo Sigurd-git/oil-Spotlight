@@ -14,15 +14,18 @@ import uuid
 
 def check_launch(package, developer_id=False, isolated_instance=False):
     if not isolated_instance and subprocess.run(["/usr/bin/pgrep", "-x", "OilFind"], capture_output=True).returncode == 0:
-        raise RuntimeError("Quit the running Oil Find before checking the packaged launch.")
+        raise RuntimeError("Quit the running oil-spotlight before checking the packaged launch.")
     with tempfile.TemporaryDirectory(prefix="oilfind-launch-") as temporary:
         root = Path(temporary).resolve()
         if package.is_dir():
-            app = root / "Oil Find.app"
+            app = root / package.name
             subprocess.run(["/usr/bin/ditto", str(package), str(app)], check=True)
         else:
             subprocess.run(["/usr/bin/ditto", "-x", "-k", str(package), str(root)], check=True)
-            app = root / "Oil Find.app"
+            apps = list(root.glob("*.app"))
+            if len(apps) != 1:
+                raise RuntimeError("Expected one top-level app in the release archive.")
+            app = apps[0]
         subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)], check=True)
         if developer_id:
             subprocess.run(["/usr/bin/xcrun", "stapler", "validate", str(app)], check=True)

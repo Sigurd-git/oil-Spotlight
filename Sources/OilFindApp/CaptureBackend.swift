@@ -9,7 +9,30 @@ struct CaptureDisplay: Equatable {
 struct CaptureWindow: Equatable {
     let id: CGWindowID, frame: CGRect, title: String, owner: String
 }
-struct CaptureCatalog { var displays: [CaptureDisplay]; var windows: [CaptureWindow] }
+struct CaptureCatalog {
+    var displays: [CaptureDisplay]
+    var windows: [CaptureWindow]
+    var frozenDisplays: [CGDirectDisplayID: CGImage] = [:]
+
+    func image(for selection: CaptureSelection) throws -> CGImage {
+        let region: CGRect
+        switch selection {
+        case .region(let rect):
+            region = rect
+        case .window(let id, _):
+            guard let window = windows.first(where: { $0.id == id }) else { throw CaptureFailure.invalidImage }
+            region = window.frame
+        }
+        let plan = try CaptureGeometry.plan(region: region, displays: displays)
+        let images = try plan.parts.map { display, _ -> (CGRect, CGImage) in
+            guard let image = frozenDisplays[display.id] else { throw CaptureFailure.invalidImage }
+            return (display.frame, image)
+        }
+        // Drawing full display frames into the smaller bitmap clips at the exact
+        // selection bounds, including when it spans displays of different scales.
+        return try CaptureGeometry.compose(region: region, scale: plan.scale, images: images)
+    }
+}
 enum CaptureSelection: Equatable {
     case region(CGRect)
     case window(CGWindowID, alignToFrame: Bool = false)
@@ -53,8 +76,8 @@ enum CaptureGeometry {
 protocol CaptureBackend: AnyObject {
     var hasPermission: Bool { get }
     func requestPermission() -> Bool
-    func catalog(completion: @escaping (Result<CaptureCatalog, Error>) -> Void)
-    func capture(_ selection: CaptureSelection, completion: @escaping (Result<CGImage, Error>) -> Void)
+    func catalog(freezingDisplays: Bool, completion: @escaping (Result<CaptureCatalog, Error>) -> Void)
+    func capture(_ selection: CaptureSelection, in catalog: CaptureCatalog, completion: @escaping (Result<CGImage, Error>) -> Void)
     func startStream(region: CGRect, frame: @escaping (CGImage) -> Void, failure: @escaping (Error) -> Void, completion: @escaping (Result<Void, Error>) -> Void)
     func stopStream()
 }
@@ -69,7 +92,7 @@ final class ScreenCaptureBackend: NSObject, CaptureBackend, SCStreamOutput, SCSt
     private var frameHandler: ((CGImage) -> Void)?, failureHandler: ((Error) -> Void)?
     private let outputQueue = DispatchQueue(label: "com.oiloil.find.capture-frames", qos: .userInitiated)
     private lazy var imageContext = CIContext(options: [.cacheIntermediates: false])
-    func catalog(completion: @escaping (Result<CaptureCatalog, Error>) -> Void) {
+    func catalog(freezingDisplays: Bool, completion: @escaping (Result<CaptureCatalog, Error>) -> Void) {
         catalogGeneration += 1; let token = catalogGeneration
         Task {
             do {
@@ -85,9 +108,22 @@ final class ScreenCaptureBackend: NSObject, CaptureBackend, SCStreamOutput, SCSt
                 let windows = content.windows.filter { $0.owningApplication?.processID != ownPID && $0.windowLayer == 0 && $0.frame.width > 20 && $0.frame.height > 20 }
                     .sorted { (order.firstIndex(of: $0.windowID) ?? Int.max) < (order.firstIndex(of: $1.windowID) ?? Int.max) }
                     .map { CaptureWindow(id: $0.windowID, frame: $0.frame, title: $0.title ?? "", owner: $0.owningApplication?.applicationName ?? "") }
+                var images: [CGDirectDisplayID: CGImage] = [:]
+                guard !displayValues.isEmpty else { throw CaptureFailure.invalidImage }
+                if freezingDisplays {
+                    for (display, geometry) in zip(content.displays, displayValues) {
+                        let config = configuration(rect: CGRect(origin: .zero, size: geometry.frame.size), scale: geometry.scale)
+                        guard CaptureRaster.accepts(width: config.width, height: config.height) else { throw CaptureFailure.capacity }
+                        let filter = displayFilter(display, content: content)
+                        if #available(macOS 14.2, *) { filter.includeMenuBar = true }
+                        images[geometry.id] = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+                    }
+                }
+                let catalog = CaptureCatalog(displays: displayValues, windows: windows, frozenDisplays: images)
                 await MainActor.run {
                     guard self.catalogGeneration == token else { return }
-                    self.content = content; completion(.success(.init(displays: displayValues, windows: windows)))
+                    self.content = freezingDisplays ? nil : content
+                    completion(.success(catalog))
                 }
             } catch { await MainActor.run { if self.catalogGeneration == token { completion(.failure(error)) } } }
         }
@@ -108,43 +144,10 @@ final class ScreenCaptureBackend: NSObject, CaptureBackend, SCStreamOutput, SCSt
         configuration.minimumFrameInterval = CMTime(value: 1, timescale: 8)
         return configuration
     }
-    func capture(_ selection: CaptureSelection, completion: @escaping (Result<CGImage, Error>) -> Void) {
-        guard hasPermission, let content else { completion(.failure(CaptureFailure.permission)); return }
-        Task {
-            do {
-                let image: CGImage
-                switch selection {
-                case .window(let id, let alignToFrame):
-                    guard let window = content.windows.first(where: { $0.windowID == id }), window.owningApplication?.processID != ProcessInfo.processInfo.processIdentifier else { throw CaptureFailure.invalidImage }
-                    let scale = (try CaptureGeometry.plan(region: window.frame, displays: content.displays.map { .init(id: $0.displayID, frame: CGDisplayBounds($0.displayID), scale: Double(CGDisplayCopyDisplayMode($0.displayID)?.pixelWidth ?? $0.width) / Double(max(1, $0.width))) })).scale
-                    let config = configuration(rect: CGRect(origin: .zero, size: window.frame.size), scale: scale)
-                    config.sourceRect = .zero
-                    if alignToFrame {
-                        // Overlay annotations are positioned against the full SCWindow frame.
-                        config.ignoreShadowsSingleWindow = true
-                        config.ignoreGlobalClipSingleWindow = true
-                    }
-                    guard CaptureRaster.accepts(width: config.width, height: config.height) else { throw CaptureFailure.capacity }
-                    image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: window), configuration: config)
-                case .region(let region):
-                    // A background launcher may have been absent from the catalog
-                    // taken before showing the selection panels.
-                    let pid = ProcessInfo.processInfo.processIdentifier
-                    let content = content.applications.contains(where: { $0.processID == pid })
-                        ? content : try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-                    let displays = content.displays.map { display in CaptureDisplay(id: display.displayID, frame: CGDisplayBounds(display.displayID), scale: Double(CGDisplayCopyDisplayMode(display.displayID)?.pixelWidth ?? display.width) / Double(max(1, display.width))) }
-                    let plan = try CaptureGeometry.plan(region: region, displays: displays)
-                    var images: [(CGRect, CGImage)] = []
-                    for (display, part) in plan.parts {
-                        guard let actual = content.displays.first(where: { $0.displayID == display.id }) else { continue }
-                        let local = part.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
-                        let image = try await SCScreenshotManager.captureImage(contentFilter: displayFilter(actual, content: content), configuration: configuration(rect: local, scale: plan.scale))
-                        images.append((part, image))
-                    }
-                    image = try CaptureGeometry.compose(region: region, scale: plan.scale, images: images)
-                }
-                await MainActor.run { completion(.success(image)) }
-            } catch { await MainActor.run { completion(.failure(error)) } }
+    func capture(_ selection: CaptureSelection, in catalog: CaptureCatalog, completion: @escaping (Result<CGImage, Error>) -> Void) {
+        outputQueue.async {
+            let result = Result { try catalog.image(for: selection) }
+            DispatchQueue.main.async { completion(result) }
         }
     }
     func startStream(region: CGRect, frame: @escaping (CGImage) -> Void, failure: @escaping (Error) -> Void, completion: @escaping (Result<Void, Error>) -> Void) {

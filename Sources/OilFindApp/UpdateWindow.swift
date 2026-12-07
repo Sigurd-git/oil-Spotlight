@@ -11,6 +11,10 @@ private struct UpdateView: View {
                 Text(L10n.text("update.latest.body", model.runningVersion.version.text)).foregroundStyle(.secondary)
             } else if let manifest = model.manifest {
                 Text(L10n.text("update.available.current", model.runningVersion.version.text)).foregroundStyle(.secondary)
+                if case .requiresNewerSystem = model.state {
+                    Text(L10n.text("update.requiresNewerSystem", manifest.minimumSystemVersion))
+                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
                 let notes = L10n.chinese ? manifest.notes.zh : manifest.notes.en
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
@@ -45,7 +49,9 @@ private struct UpdateView: View {
                     if case .available = model.state {
                         Button(L10n.text("update.install"), action: model.install).keyboardShortcut(.defaultAction)
                     } else if case .failed = model.state {
-                        Button(L10n.text("update.openWebsite"), action: model.openWebsite).keyboardShortcut(.defaultAction)
+                        Button(L10n.text("update.openReleases"), action: model.openReleases).keyboardShortcut(.defaultAction)
+                    } else if case .requiresNewerSystem = model.state {
+                        Button(L10n.text("update.openReleases"), action: model.openReleases).keyboardShortcut(.defaultAction)
                     }
                 }
             }
@@ -70,6 +76,7 @@ private struct UpdateView: View {
     private var contentHeight: CGFloat {
         guard model.manifest != nil else { return 220 }
         if case .failed = model.state { return max(342, notesHeight + 246) }
+        if case .requiresNewerSystem = model.state { return max(342, notesHeight + 246) }
         return max(330, notesHeight + 200)
     }
 }

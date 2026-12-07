@@ -21,13 +21,13 @@ class InstallTests(unittest.TestCase):
         shutil = __import__("shutil")
         shutil.copy2(PROJECT / "scripts/install.sh", self.project / "scripts/install.sh")
         shutil.copy2(PROJECT / "Resources/Info.plist", self.project / "Resources/Info.plist")
-        source = self.project / "build/Oil Find.app/Contents"
+        source = self.project / "build/oil-spotlight.app/Contents"
         (source / "MacOS").mkdir(parents=True)
         (source / "Info.plist").write_text("bundle=com.oiloil.find\n")
         (source / "MacOS/OilFind").write_text("new application")
         self.applications = self.root / "Applications"
         self.applications.mkdir()
-        self.destination = self.applications / "Oil Find.app"
+        self.destination = self.applications / "oil-spotlight.app"
         (self.destination / "Contents/MacOS").mkdir(parents=True)
         (self.destination / "Contents/Info.plist").write_text("bundle=com.oiloil.find\n")
         (self.destination / "Contents/MacOS/OilFind").write_text("previous application")
@@ -54,7 +54,7 @@ import json, os, sys
 from pathlib import Path
 with open(os.environ['OILFIND_TEST_LOG'], 'a') as f: f.write(json.dumps(['codesign', *sys.argv[1:]])+'\\n')
 target = Path(sys.argv[-1])
-sys.exit(1 if os.environ.get('OILFIND_TEST_FAIL') == 'verify' and target.name == 'Oil Find.app' else 0)
+sys.exit(1 if os.environ.get('OILFIND_TEST_FAIL') == 'verify' and target.name == 'oil-spotlight.app' else 0)
 """,
             "ditto": """#!/usr/bin/env python3
 import json, os, shutil, sys
@@ -67,7 +67,7 @@ import json, os, shutil, sys
 from pathlib import Path
 with open(os.environ['OILFIND_TEST_LOG'], 'a') as f: f.write(json.dumps(['mv', *sys.argv[1:]])+'\\n')
 src, dst = map(Path, sys.argv[1:])
-if os.environ.get('OILFIND_TEST_FAIL') == 'promote' and src.name.startswith('.oilfind-stage') and dst.name == 'Oil Find.app': sys.exit(1)
+if os.environ.get('OILFIND_TEST_FAIL') == 'promote' and src.name.startswith('.oilfind-stage') and dst.name == 'oil-spotlight.app': sys.exit(1)
 if os.environ.get('OILFIND_TEST_FAIL') == 'restore' and src.name.startswith('.oilfind-backup'): sys.exit(1)
 shutil.move(src, dst)
 """,
@@ -83,7 +83,11 @@ shutil.move(src, dst)
         commands["PlistBuddy"] = """#!/usr/bin/env python3
 import sys
 from pathlib import Path
-print('com.oiloil.find' if 'bundle=com.oiloil.find' in Path(sys.argv[-1]).read_text() else 'wrong.bundle')
+info = Path(sys.argv[-1]).read_text()
+if sys.argv[-2] == 'Print :OilFindUpdateChannel':
+    print('spotlight-fork' if 'channel=spotlight-fork' in info else '')
+else:
+    print('com.oiloil.find' if 'bundle=com.oiloil.find' in info else 'wrong.bundle')
 """
         for name, body in commands.items():
             path = self.bin / name
@@ -99,7 +103,7 @@ print('com.oiloil.find' if 'bundle=com.oiloil.find' in Path(sys.argv[-1]).read_t
     def read_calls(self):
         return [json.loads(row) for row in self.log.read_text().splitlines()] if self.log.exists() else []
 
-    def test_installs_only_oil_find_and_opens_after_staging(self):
+    def test_installs_only_oil_spotlight_and_opens_after_staging(self):
         result = self.run_install()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.destination / "Contents/MacOS/OilFind").read_text(), "new application")
@@ -108,6 +112,30 @@ print('com.oiloil.find' if 'bundle=com.oiloil.find' in Path(sys.argv[-1]).read_t
         self.assertEqual(next(i for i, call in enumerate(calls) if call[0] == "open"), len(calls) - 1)
         self.assertFalse(any("Sift" in str(call) or "sift" in str(call) for call in calls))
         self.assertEqual(list(self.applications.glob(".oilfind-*")), [])
+
+    def test_moves_only_the_legacy_fork_to_the_new_name(self):
+        legacy = self.applications / "Oil Find.app"
+        self.destination.rename(legacy)
+        (legacy / "Contents/Info.plist").write_text("bundle=com.oiloil.find\nchannel=spotlight-fork\n")
+
+        failed = self.run_install("open")
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertFalse(self.destination.exists())
+        self.assertEqual((legacy / "Contents/MacOS/OilFind").read_text(), "previous application")
+
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(legacy.exists())
+        self.assertTrue(self.destination.exists())
+
+    def test_leaves_an_upstream_bundle_at_the_legacy_path(self):
+        legacy = self.applications / "Oil Find.app"
+        self.destination.rename(legacy)
+
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(self.destination.exists())
+        self.assertEqual((legacy / "Contents/MacOS/OilFind").read_text(), "previous application")
 
     def test_failed_promotion_rolls_back_previous_app_and_cleans_stage(self):
         result = self.run_install("promote")
