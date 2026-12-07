@@ -147,7 +147,7 @@ public struct SystemUpdateFiles: UpdateFileOperations {
         guard !entries.isEmpty, entries.allSatisfy({ entry in
             let parts = entry.split(separator: "/", omittingEmptySubsequences: false)
             return !entry.hasPrefix("/") && !parts.contains("..") && !entry.contains("\\")
-                && (parts.first == bundledApp || parts.first == "__MACOSX")
+                && (parts.first == Substring(bundledApp) || parts.first == "__MACOSX")
         }), !((try process("/usr/bin/zipinfo", ["-l", archive.path])).split(separator: "\n").contains { $0.first == "l" }) else { throw UpdateFailure.integrity }
         let extraction = workspace.appendingPathComponent("unpacked", isDirectory: true)
         try fm.createDirectory(at: extraction, withIntermediateDirectories: false)
