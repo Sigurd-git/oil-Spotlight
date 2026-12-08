@@ -42,8 +42,10 @@ final class ResultRefreshTests: XCTestCase {
         defer { provider.gate.signal() }
         func awaitRefresh(_ previous: SearchPresentation?) {
             let deadline = Date().addingTimeInterval(3)
-            while controller.results.result === previous && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+            while (controller.results.result === previous || controller.results.snapshot?.filesPending == true)
+                && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
             XCTAssertFalse(controller.results.result === previous, "searches \(provider.searches), query \(controller.searchField.text)")
+            XCTAssertEqual(controller.results.snapshot?.filesPending, false)
         }
         controller.startSearch()
         controller.indexChanged()
