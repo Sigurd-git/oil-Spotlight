@@ -24,7 +24,7 @@ REQUIREMENT="identifier \"com.oiloil.find\" and certificate leaf = H\"$OIL_SPOTL
 
 OILFIND_FREE=1 OILFIND_SIGN_IDENTITY="$OIL_SPOTLIGHT_RELEASE_CERTIFICATE" OILFIND_REQUIRE_STABLE_SIGNING=0 "$PROJECT_DIR/scripts/build-app.sh"
 "$PROJECT_DIR/scripts/verify-release-app.sh" "$APP_PATH"
-lipo -verify_arch arm64 "$APP_PATH/Contents/MacOS/OilFind"
+lipo "$APP_PATH/Contents/MacOS/OilFind" -verify_arch arm64
 swift "$PROJECT_DIR/scripts/verify-signature.swift" "$APP_PATH" com.oiloil.find "$REQUIREMENT"
 
 ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$ARCHIVE_PATH"
