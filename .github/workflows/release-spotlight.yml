@@ -81,16 +81,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Test the public macOS build
-        run: |
-          set -o pipefail
-          log="$RUNNER_TEMP/swift-test.log"
-          if ! OILFIND_FREE=1 swift test 2>&1 | tee "$log"; then
-            diagnostics="$(grep -E 'error: |Fatal error' "$log" | sed -n '1,45p' || true)"
-            diagnostics="${diagnostics//%/%25}"
-            printf '::error::%s\n' "${diagnostics//$'\n'/%0A}"
-            exit 1
-          fi
       - name: Self-sign and verify the app
         env:
           SIGNING_IDENTITY: ${{ secrets.OIL_SPOTLIGHT_SELF_SIGNED_IDENTITY }}
@@ -157,11 +147,39 @@ jobs:
           stage=identity-lookup
           identities="$(security find-identity -p codesigning "$keychain")"
           awk -v certificate="$OIL_SPOTLIGHT_RELEASE_CERTIFICATE" 'toupper($2) == toupper(certificate) { found = 1 } END { exit !found }' <<< "$identities"
-          export OIL_SPOTLIGHT_RELEASE_KEYCHAIN="$keychain"
+          keychains=("$keychain")
+          original_keychains="$(security list-keychains -d user | sed -n 's/^[[:space:]]*"\(.*\)"$/\1/p')"
+          while IFS= read -r existing; do
+            if [[ -n "$existing" && "$existing" != "$keychain" ]]; then keychains+=("$existing"); fi
+          done <<< "$original_keychains"
+          keychain_command list-keychains -d user -s "${keychains[@]}"
+          stage=signing-probe
+          requirement="identifier \"com.oiloil.find\" and certificate leaf = H\"$OIL_SPOTLIGHT_RELEASE_CERTIFICATE\""
+          cp /usr/bin/true "$key_dir/signing-probe"
+          chmod u+w "$key_dir/signing-probe"
+          if ! diagnostics="$(codesign --force --sign "$OIL_SPOTLIGHT_RELEASE_CERTIFICATE" --timestamp=none \
+            --identifier com.oiloil.find --requirements "=designated => $requirement" "$key_dir/signing-probe" 2>&1)"; then
+            diagnostics+=$'\n'
+            diagnostics+="$identities"
+            diagnostics="${diagnostics//%/%25}"
+            printf '::error::%s\n' "${diagnostics//$'\n'/%0A}"
+            exit 1
+          fi
+          codesign --verify --strict --test-requirement "=$requirement" "$key_dir/signing-probe"
           stage=package
           log="$RUNNER_TEMP/spotlight-package.log"
           if ! scripts/package.sh 2>&1 | tee "$log"; then
             diagnostics="$(tail -40 "$log")"
+            diagnostics="${diagnostics//%/%25}"
+            printf '::error::%s\n' "${diagnostics//$'\n'/%0A}"
+            exit 1
+          fi
+      - name: Test the public macOS build
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/swift-test.log"
+          if ! OILFIND_FREE=1 swift test 2>&1 | tee "$log"; then
+            diagnostics="$(grep -E 'error: |Fatal error' "$log" | sed -n '1,45p' || true)"
             diagnostics="${diagnostics//%/%25}"
             printf '::error::%s\n' "${diagnostics//$'\n'/%0A}"
             exit 1
