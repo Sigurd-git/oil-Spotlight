@@ -9,20 +9,20 @@ public enum Application {
     if arguments.contains("--snapshot") {
         let externalDrives = ExternalDriveCatalog()
         do { try externalDrives.prepareArguments(&arguments); try appExtension?.prepareArguments(&arguments) }
-        catch { fputs("oil-spotlight arguments: \(error)\n", stderr); exit(1) }
+        catch { fputs("Oil Spotlight arguments: \(error)\n", stderr); exit(1) }
         appExtension?.attachExternalDrives(externalDrives)
         do { try Snapshot.run(arguments, appExtension: appExtension, externalDrives: externalDrives); exit(0) }
-        catch { fputs("oil-spotlight snapshot: \(error)\n", stderr); exit(1) }
+        catch { fputs("Oil Spotlight snapshot: \(error)\n", stderr); exit(1) }
     }
     if UpdateExercise.handles(arguments) {
         do { try UpdateExercise.start(arguments); NSApplication.shared.run(); exit(0) }
-        catch { fputs("oil-spotlight update exercise: \(error)\n", stderr); exit(1) }
+        catch { fputs("Oil Spotlight update exercise: \(error)\n", stderr); exit(1) }
     }
     if CaptureUpgradeExercise.handles(arguments) {
         do { try CaptureUpgradeExercise.start(arguments); NSApplication.shared.run(); exit(0) }
-        catch { fputs("oil-spotlight capture upgrade exercise failed\n", stderr); exit(1) }
+        catch { fputs("Oil Spotlight capture upgrade exercise failed\n", stderr); exit(1) }
     }
-    fputs("oil-spotlight: Debug builds only support --snapshot and controlled test probes; background indexing is disabled.\n", stderr)
+    fputs("Oil Spotlight: Debug builds only support --snapshot and controlled test probes; background indexing is disabled.\n", stderr)
     exit(2)
 #else
     let externalDrives = ExternalDriveCatalog()

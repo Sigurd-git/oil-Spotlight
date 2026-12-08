@@ -1,12 +1,12 @@
 import Image from 'next/image';
-import { commonCopy, dict, proCopy, GITHUB_URL, RELEASES_URL, pagePath, type Language, type SitePage } from '@/content/dict';
+import { commonCopy, dict, proCopy, GITHUB_URL, RELEASES_URL, UPSTREAM_WEBSITE, pagePath, type Language, type SitePage } from '@/content/dict';
 import { LanguageLink } from './LanguageLink';
 
 export function TopBar({ lang, page = 'home' }: { lang: Language; page?: SitePage }) {
   const t = dict[lang];
   return <header className="bar">
     <a className="brand" href={pagePath(lang)}><Image src="/assets/icon.png" alt="" width={26} height={26} unoptimized />{commonCopy.brand}</a>
-    <a className="nav" href={pagePath(lang, 'pro')}>{proCopy[lang].nav}</a>
+    <a className="nav" href={UPSTREAM_WEBSITE + pagePath(lang, 'pro')}>{proCopy[lang].nav}</a>
     {(page === 'pro' || page === 'syntax' || page === 'everything-for-mac' || page === 'privacy') && <LanguageLink lang={lang} page={page} />}
     {page === 'home' && <>
       <a className="nav hide-s" href="#scopes">{t['nav.speed']}</a>

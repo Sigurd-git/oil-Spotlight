@@ -1,7 +1,7 @@
-import type { Language } from './dict';
+import { GITHUB_URL, type Language } from './dict';
 
 export const PRIVACY_UPDATED_AT = '2026-11-29';
-export const PRIVACY_CONTACT_URL = 'https://github.com/oil-oil/oil-find/issues';
+export const PRIVACY_CONTACT_URL = GITHUB_URL + '/issues';
 
 type PrivacyCopy = {
   title: string;
@@ -16,18 +16,18 @@ type PrivacyCopy = {
 export const privacyCopy = {
   zh: {
     title: '隐私政策',
-    pageTitle: '隐私政策 · oil-spotlight',
-    description: 'oil-spotlight 隐私政策：Spotlight fork 的本地索引、剪贴板、截图历史、汇率和网页搜索，以及上游购买、授权、更新和网站数据处理说明。',
+    pageTitle: '隐私政策 · Oil Spotlight',
+    description: 'Oil Spotlight 隐私政策：Spotlight fork 的本地索引、剪贴板、截图历史、汇率和网页搜索，以及上游购买、授权、更新和网站数据处理说明。',
     updated: `更新日期：${PRIVACY_UPDATED_AT}`,
-    introduction: '本页先说明 Spotlight fork 的数据处理，再保留上游 Mac App Store 版、直售版和官网的说明。购买、授权和更新机制取决于你使用的版本；上游版本的条款不表示 fork 会连接上游更新服务。',
+    introduction: 'Oil Spotlight 采用本 fork 的 GitHub Releases 更新。下文同时保留上游 Oil Find 的 Mac App Store 版、直售版和官方站点的数据处理说明，分别适用于上游发行和服务。',
     sections: [
       {
         title: 'Spotlight fork：本地搜索与联网边界',
         paragraphs: [
-          '文件引擎只读取名称、大小和修改时间，不读取文件正文。启用 AI 会话搜索后，会读取所选来源保存在本机的对话标题与正文，并在本机建立独立索引，不会上传。Pro 的图片与文档内容处理也在本机完成。',
+          '文件引擎只读取名称、大小和修改时间，不读取文件正文。启用 AI 会话搜索后，会读取所选来源保存在本机的对话标题与正文，并在本机建立独立索引，不会上传。',
           '最近搜索默认关闭。开启后，最多 10 条查询以明文保存在本机的应用偏好设置中。剪贴板范围内的查询和提交剪贴板结果时的查询均不保存。关闭设置会清空记录。',
           '普通计算与单位换算离线运行。汇率换算可单独关闭，仅在全部范围、非中文组字且输入为完整货币表达式时异步请求 ECB 每日公开参考汇率。固定请求不含金额、完整查询或私人数据；缓存只保存公开汇率和取得时间，结果显示来源日期与缓存状态。',
-          '网页搜索只在你选择并提交后打开搜索引擎，不在键入时发送查询；网址只在执行打开动作后处理。oil-spotlight 从本仓库的 GitHub Releases 检查更新，确认安装时才下载应用包。',
+          '网页搜索只在你选择并提交后打开搜索引擎，不在键入时发送查询；网址只在执行打开动作后处理。Oil Spotlight 从本仓库的 GitHub Releases 检查更新，确认安装时才下载应用包。',
         ],
       },
       {
@@ -41,7 +41,7 @@ export const privacyCopy = {
       {
         title: 'Spotlight fork：截图、识字与可编辑历史',
         paragraphs: [
-          '屏幕录制权限只在主动捕获时请求；ScreenCaptureKit 流只在手动长截图会话中运行，并排除 oil-spotlight 界面。OCR 必须由用户主动执行，Vision 在后台本地运行，不联网，也不写入文件索引。钉图文只在本次运行显示，退出后不恢复。',
+          '屏幕录制权限只在主动捕获时请求；ScreenCaptureKit 流只在手动长截图会话中运行，并排除 Oil Spotlight 界面。OCR 必须由用户主动执行，Vision 在后台本地运行，不联网，也不写入文件索引。钉图文只在本次运行显示，退出后不恢复。',
           '复制、导出或钉住后才保存独立可编辑历史。截图原图、标注、索引和素材使用现有主密钥按独立用途派生的密钥加密；可编辑历史保留打码前原图，导出只包含最终像素。默认保留 7 天、100 张、最多 256 MiB，可关闭，期限可设为 1…365 天、数量可设为 1…1,000 张。复制的成品仍遵守剪贴板的开启、暂停、来源排除及容量限制。',
           '诊断只记录会话阶段、取消原因、图片尺寸和错误码，不记录截图、窗口标题或剪贴板正文。',
         ],
@@ -69,31 +69,31 @@ export const privacyCopy = {
         ],
       },
       {
-        title: '官网',
+        title: '上游 Oil Find 官方网站',
         paragraphs: ['Oil Find 官网使用不带 Cookie 的匿名访问统计，用于了解页面访问情况。搜索和截图演示只使用合成数据，不读取本机文件或剪贴板，也不会截取屏幕；演示汇率不联网，不代表当前汇率。网页搜索演示只有在明确提交后才打开所选搜索引擎。官网订单和授权码找回的数据处理见“上游直售版”。'],
       },
     ],
     contact: {
       title: '联系方式',
-      body: '如果你对本政策或 Oil Find 的隐私实践有疑问，请通过 GitHub Issues 联系开发者。',
+      body: '如有 Oil Spotlight 的隐私问题，请到本 fork 的 GitHub Issues 反馈。',
       note: '请不要在公开 Issue 中发布授权码、支付信息或个人文件。',
       action: '在 GitHub Issues 中提问',
     },
   },
   en: {
     title: 'Privacy Policy',
-    pageTitle: 'Privacy Policy · oil-spotlight',
+    pageTitle: 'Privacy Policy · Oil Spotlight',
     description: 'Spotlight fork privacy: local search, clipboard and screenshot history, currency and web search, plus upstream licensing, purchases, updates and website data.',
     updated: `Last updated: ${PRIVACY_UPDATED_AT}`,
-    introduction: 'This page explains the Spotlight fork first, followed by the upstream Mac App Store, direct-sale, and website policies. Purchases, licensing, and updates depend on the version you use; upstream terms do not mean the fork connects to the upstream update service.',
+    introduction: 'Oil Spotlight updates through this fork’s GitHub Releases. The policy also includes the upstream Oil Find disclosures for its Mac App Store edition, direct-sale edition, and official website.',
     sections: [
       {
         title: 'Spotlight fork: local search and network requests',
         paragraphs: [
-          'The file engine reads names, sizes and modification dates without reading file contents. When AI conversation search is enabled, selected sources’ locally saved titles and body text are read into a separate local index and never uploaded. Pro image and document processing also stays on your Mac.',
+          'The file engine reads names, sizes and modification dates without reading file contents. When AI conversation search is enabled, selected sources’ locally saved titles and body text are read into a separate local index and never uploaded.',
           'Recent Searches is off by default. When enabled, up to 10 queries are saved in plain text in local app preferences. Clipboard-scope searches and searches submitted on a clipboard result are excluded. Turning the setting off clears the list.',
           'Calculations and unit conversions work offline. Currency conversion is a separate setting: only a complete currency expression in the All scope, outside Chinese input composition, can asynchronously request public daily ECB reference rates. The fixed request contains no amount, full query or private data. The cache stores only public rates and retrieval time; results show the source date and cache status.',
-          'Web search opens your chosen engine only after you select and submit, without sending queries as you type. URLs are handled only when you choose to open them. oil-spotlight checks its own GitHub Releases and downloads the installer after you choose to update.',
+          'Web search opens your chosen engine only after you select and submit, without sending queries as you type. URLs are handled only when you choose to open them. Oil Spotlight checks its own GitHub Releases and downloads the installer after you choose to update.',
         ],
       },
       {
@@ -107,7 +107,7 @@ export const privacyCopy = {
       {
         title: 'Spotlight fork: capture, OCR and editable history',
         paragraphs: [
-          'Screen Recording permission is requested only on active capture. ScreenCaptureKit streams run only during manual scrolling capture and exclude oil-spotlight UI. OCR requires an explicit user action and runs locally through Vision in the background, without network access or adding text to the file index. Pins last only for the current app session and are not restored after exit.',
+          'Screen Recording permission is requested only on active capture. ScreenCaptureKit streams run only during manual scrolling capture and exclude Oil Spotlight UI. OCR requires an explicit user action and runs locally through Vision in the background, without network access or adding text to the file index. Pins last only for the current app session and are not restored after exit.',
           'Independent editable history is saved only after copying, exporting or pinning. Screenshot originals, annotations, indexes and materials are encrypted with keys derived from the existing master key for separate purposes. Editable history retains originals before redaction; exports contain final pixels only. Defaults are 7 days, 100 images and 256 MiB; history can be disabled, with retention configurable to 1–365 days and 1–1,000 images. Copied results still follow clipboard enabled state, pause, source exclusions and size limits.',
           'Diagnostics record only session stage, cancellation reason, image dimensions and error codes, never screenshots, window titles or clipboard contents.',
         ],
@@ -135,13 +135,13 @@ export const privacyCopy = {
         ],
       },
       {
-        title: 'Website',
-        paragraphs: ['This website uses anonymous, cookie-free analytics to understand page visits. Search and capture demos use synthetic data without reading local files or the clipboard or capturing your screen. Demo currency rates make no network requests and are not current rates. The web search demo opens the chosen engine only after explicit submission. See “Upstream direct-sale version” for website order and license-key recovery data.'],
+        title: 'Upstream Oil Find website',
+        paragraphs: ['The upstream Oil Find website uses anonymous, cookie-free analytics to understand page visits. Search and capture demos use synthetic data without reading local files or the clipboard or capturing your screen. Demo currency rates make no network requests and are not current rates. The web search demo opens the chosen engine only after explicit submission. See “Upstream direct-sale version” for website order and license-key recovery data.'],
       },
     ],
     contact: {
       title: 'Contact',
-      body: 'If you have questions about this policy or Oil Find’s privacy practices, contact the developer through GitHub Issues.',
+      body: 'For questions about Oil Spotlight privacy, open an issue in this fork’s GitHub repository.',
       note: 'Do not post license keys, payment details, or personal files in public issues.',
       action: 'Open GitHub Issues',
     },

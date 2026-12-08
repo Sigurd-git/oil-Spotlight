@@ -1,19 +1,21 @@
-# Oil Find website
+# Website source / 网站源码
 
-The site uses Next.js App Router, React, and TypeScript. Use Node.js 22 and pnpm 11.
+This directory retains the website source from upstream **Oil Find** and a local demo of **Oil Spotlight**. The official website at `find.oiloil.org`, along with Oil Find Pro purchases and licenses, belongs to the upstream project. Oil Spotlight is distributed through the fork's GitHub Releases in one free, open-source edition.
 
-## Local development
+这里保留了上游 **Oil Find** 的网站源码及 **Oil Spotlight** 的本地演示。官方站点 `find.oiloil.org`、Oil Find Pro 购买和授权由上游项目维护。Oil Spotlight 只有一个免费开源版本，由本 fork 的 GitHub Releases 提供下载和更新。
 
-From this directory, install dependencies and start the development server:
+[Oil Spotlight Releases](https://github.com/Sigurd-git/oil-Spotlight/releases) · [Oil Find upstream repository / 上游仓库](https://github.com/oil-oil/oil-find) · [Oil Find official website / 上游官网](https://find.oiloil.org)
+
+## Local development / 本地开发
+
+Use Node.js 22 and pnpm 11. 在本目录运行：
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-The Chinese home page is at `/`, the English home page is at `/en`, and each language has a changelog at `/changelog` or `/en/changelog`.
-
-Run the checks and create a production build with:
+Chinese and English pages are at `/` and `/en`. Search and capture demos use synthetic data. 中文和英文首页分别为 `/` 和 `/en`，搜索和截图演示使用合成数据。
 
 ```sh
 pnpm test
@@ -21,35 +23,8 @@ pnpm typecheck
 pnpm build
 ```
 
-To serve a production build locally, run `pnpm start` after `pnpm build`.
-
-## Pro licensing
-
-The restored `/api` routes sell lifetime Oil Find Pro licenses. `/activated` and
-`/recover` also have English versions under `/en`. The home page is unchanged;
-the Pro purchase entry is part of M23.
-
-Local fake payments never contact Stripe or Resend and use built-in development
-keys when none are supplied:
+The inherited Pro API routes are available for local testing. Fake payments run only in development. 保留的上游 Pro 接口可在开发环境用模拟支付测试。
 
 ```sh
 STRIPE_FAKE=1 SITE_URL=http://127.0.0.1:8787 pnpm dev --port 8787
 ```
-
-Fake payments are disabled in production even if `STRIPE_FAKE=1`. Next.js embeds
-the production environment in the built server, so use `pnpm dev` for fake
-payments. `pnpm start --port 8787` returns 404 for fake payments even with a
-runtime `NODE_ENV=development` override.
-
-`pnpm gen:keys` creates `.env.local` with mode 600, never reads or overwrites an
-existing file, and prints only the public key. `mint-token.mjs` uses the supplied
-process environment and does not load environment files. The deployment/key
-setup scripts are restored for later release work; do not run them for local tests.
-
-Production requires `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
-`STRIPE_PRICE_LIFETIME`, `LICENSE_SIGNING_KEY`, `LICENSE_KEY_SECRET`, and `SITE_URL`.
-For mail, also configure `RESEND_API_KEY` and `MAIL_FROM`; `MAIL_REPLY_TO` is optional.
-The signing key must match the application's Pro public key. The Stripe price
-must belong to Oil Find Pro and offer USD 19.99 with a CNY 99 currency option;
-the supported payment methods are configured in Stripe during M23. No production
-configuration is changed by this restoration.

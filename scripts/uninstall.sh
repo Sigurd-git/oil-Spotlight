@@ -7,7 +7,7 @@ case "${1:-}" in
     *) printf '%s\n' 'Usage: scripts/uninstall.sh [--purge]' >&2; exit 2 ;;
 esac
 
-apps=(/Applications/oil-spotlight.app)
+apps=('/Applications/Oil Spotlight.app' /Applications/oil-spotlight.app)
 legacy='/Applications/Oil Find.app'
 if [[ -d "$legacy" && ! -L "$legacy" &&
         "$(/usr/libexec/PlistBuddy -c 'Print :OilFindUpdateChannel' "$legacy/Contents/Info.plist" 2>/dev/null)" == spotlight-fork ]]; then
@@ -37,7 +37,7 @@ if pgrep -x OilFind >/dev/null; then
     if kill -0 "$QUIT_REQUEST_PID" 2>/dev/null; then kill "$QUIT_REQUEST_PID" 2>/dev/null || true; fi
     wait "$QUIT_REQUEST_PID" 2>/dev/null || true
     if pgrep -x OilFind >/dev/null; then
-        printf '%s\n' 'oil-spotlight did not quit within 5 seconds.' >&2
+        printf '%s\n' 'Oil Spotlight did not quit within 5 seconds.' >&2
         exit 1
     fi
 fi

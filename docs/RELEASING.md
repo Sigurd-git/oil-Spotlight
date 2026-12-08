@@ -1,4 +1,4 @@
-# oil-spotlight 版本与发布
+# Oil Spotlight 版本与发布
 
 发布分支为本 fork 的 main。Resources/Info.plist 里的 CFBundleShortVersionString 和 CFBundleVersion 分别是对外版本和递增的构建号。首次独立版本为 1.8.3（build 23），基于母仓库 b316db4 的 1.8.2（build 22）。后续合并时保留 fork 的版本历史，按需提高补丁、次版本或主版本，并提高构建号。发布说明保存在 site/content/releases.ts，提供中英文条目。
 
@@ -21,8 +21,10 @@
 ## 发布一个版本
 
 1. 为发布分支的提交更新 Info.plist 版本、构建号以及双语发布说明。
-2. 从 main 手动运行 Publish oil-spotlight。工作流将在签名包通过验证后创建 fork 专用标签，例如 spotlight-v1.8.3。也可通过推送与 Info.plist 版本一致的标签启动工作流。
-3. Publish oil-spotlight 工作流在 Apple 芯片运行 Swift 测试、自签名和隔离启动检查。它用最终 ZIP 生成 oil-spotlight-update.json，再将 ZIP 和清单上传到同一条 GitHub 草稿 Release。
+2. 从 main 手动运行 Publish Oil Spotlight。工作流将在签名包通过验证后创建 fork 专用标签，例如 spotlight-v1.8.3。也可通过推送与 Info.plist 版本一致的标签启动工作流。
+3. 工作流在 Apple 芯片运行 Swift 测试、自签名和隔离启动检查。现有 ZIP 流程用最终 ZIP 生成 oil-spotlight-update.json，再将安装包和清单上传到同一条 GitHub 草稿 Release。
 4. GitHub 返回的两项资产的大小和 SHA-256 均通过验证后，工作流才将草稿设为公开的最新正式版。已公开的版本保留为不可替换的发布记录；修正包时递增版本并创建新标签。
 
 应用检查本仓库已公开的正式 Release，选出版本号最高的 fork 标签，再核对该标签的清单和安装包元数据。缺少资产、校验不一致、发布版本落后于本机以及系统版本不兼容分别有明确状态。实际安装前还会校验 ZIP 的完整性和代码签名，启动失败时恢复旧应用。
+
+正常构建和源码安装使用 `Oil Spotlight.app`。现有 ZIP 打包流程沿用 `oil-spotlight.app` 作为存档内的顶层目录名，供 1.8.3 的更新器识别。从 1.8.3 之后的版本起，公开安装包按 `AGENTS.md` 采用 DMG。切换打包格式时需验证已发布版本的更新路径。

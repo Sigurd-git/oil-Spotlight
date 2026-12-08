@@ -7,7 +7,7 @@ cd "$PROJECT_DIR"
 : "${OIL_SPOTLIGHT_RELEASE_CERTIFICATE:?Set the SHA-1 fingerprint of the self-signed release certificate}"
 [[ "$OIL_SPOTLIGHT_RELEASE_CERTIFICATE" =~ ^[[:xdigit:]]{40}$ ]] || { printf '%s\n' 'Invalid release certificate fingerprint.' >&2; exit 1; }
 
-APP_PATH="$PROJECT_DIR/build/oil-spotlight.app"
+APP_PATH="$PROJECT_DIR/build/Oil Spotlight.app"
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
 RELEASE_PARENT="$PROJECT_DIR/build/releases"
 RELEASE_DIR="$RELEASE_PARENT/$VERSION"
@@ -27,7 +27,11 @@ OILFIND_FREE=1 OILFIND_SIGN_IDENTITY="$OIL_SPOTLIGHT_RELEASE_CERTIFICATE" OILFIN
 lipo "$APP_PATH/Contents/MacOS/OilFind" -verify_arch arm64
 swift "$PROJECT_DIR/scripts/verify-signature.swift" "$APP_PATH" com.oiloil.find "$REQUIREMENT"
 
-ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$ARCHIVE_PATH"
+# The 1.8.3 updater requires this top-level bundle name in release ZIP files.
+archive_app="$stage/oil-spotlight.app"
+ditto "$APP_PATH" "$archive_app"
+ditto -c -k --sequesterRsrc --keepParent "$archive_app" "$ARCHIVE_PATH"
+rm -rf "$archive_app"
 LAUNCH_ARGUMENTS=(--requirement "$REQUIREMENT" "$ARCHIVE_PATH")
 if [[ "${OILFIND_ISOLATED_LAUNCH_CHECK:-0}" == 1 ]]; then
     LAUNCH_ARGUMENTS=(--isolated-instance "${LAUNCH_ARGUMENTS[@]}")

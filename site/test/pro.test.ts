@@ -22,11 +22,10 @@ describe.each(['zh', 'en'] as const)('Pro introduction (%s)', lang => {
     const html = renderToStaticMarkup(createElement(Page));
     const section = html.match(/<section[^>]*id="pro"[^>]*>([\s\S]*?)<\/section>/)![1];
     const rendered = text(section), t = proCopy[lang];
-    expect(rendered).toContain(t.title);
+    expect(rendered).toContain(t.nav);
     expect(rendered).toContain(t.headline);
     expect(rendered).toContain(t.subtitle);
     expect(section).toContain('src="/assets/pro-icon.png"');
-    expect(rendered).toContain(t.trialNote);
     for (const row of t.rows) {
       expect(rendered).toContain(plain(row.name));
       expect(rendered).toContain(plain(row.detail));
@@ -40,16 +39,17 @@ describe.each(['zh', 'en'] as const)('Pro introduction (%s)', lang => {
     expect(section.slice(documentIconStart, section.indexOf('</svg>', documentIconStart))).toContain(ICONS.file);
     expect(section.match(/<mark>/g)).toHaveLength(3);
     if (Page === pages[1]) {
-      expect(section).toContain(`/api/checkout?plan=lifetime&amp;lang=${lang}`);
+      expect(rendered).toContain(t.trialNote);
+      expect(section).toContain('href="https://github.com/oil-oil/oil-find/releases/latest"');
       for (const term of t.terms) expect(rendered).toContain(term);
       for (const feature of t.features) expect(rendered).toContain(feature.description);
     } else {
-      expect(section).not.toContain('/api/checkout');
-      expect(rendered).toContain(t.learn);
+      expect(rendered).not.toContain(t.trialNote);
     }
-    expect(section).toContain('href="/downloads/Oil-Find.zip"');
-    expect(html).toContain(`href="${pagePath(lang, 'pro')}"`);
-    expect(html).toContain(`href="${pagePath(lang, 'recover')}"`);
+    expect(section).not.toContain('/api/checkout');
+    expect(rendered).toContain(t.learn);
+    expect(section).toContain(`href="https://find.oiloil.org${pagePath(lang, 'pro')}"`);
+    expect(html).toContain(`href="https://find.oiloil.org${pagePath(lang, 'recover')}"`);
     expect(text(html)).toContain(proCopy[lang].recover);
     if (Page === pages[0]) {
       expect(html).not.toContain('id="open-source"');
@@ -68,10 +68,10 @@ describe.each(['zh', 'en'] as const)('Pro introduction (%s)', lang => {
     expect(metadata.description).toBe(proCopy[lang].description);
     expect(metadata.alternates?.languages).toEqual({ 'zh-CN': '/pro', en: '/en/pro', 'x-default': '/en/pro' });
   });
-  it('links to the localized Pro page from other pages', () => {
+  it('links to the localized upstream Pro page from other pages', () => {
     for (const page of ['activated', 'recover', 'changelog'] as const) {
       const html = renderToStaticMarkup(createElement(TopBar, { lang, page }));
-      expect(html).toContain(`href="${pagePath(lang, 'pro')}"`);
+      expect(html).toContain(`href="https://find.oiloil.org${pagePath(lang, 'pro')}"`);
     }
   });
 });
@@ -79,20 +79,22 @@ describe.each(['zh', 'en'] as const)('Pro introduction (%s)', lang => {
 describe.each(['zh', 'en'] as const)('Free vs Pro clarity (%s)', lang => {
   const Home = lang === 'zh' ? ZhHome : EnHome;
   const Pro = lang === 'zh' ? ZhPro : EnPro;
-  it('keeps free download and open source upfront, with a direct localized Pro entry', () => {
+  it('keeps the fork download upfront and attributes the Pro entry to upstream', () => {
     const html = renderToStaticMarkup(createElement(Home));
     const hero = html.slice(0, html.indexOf('id="speed"'));
     expect(text(hero)).toContain(dict[lang].openSource);
+    expect(hero).toContain(`href="https://find.oiloil.org${pagePath(lang)}"`);
+    expect(text(hero)).toContain(dict[lang].upstreamWebsite);
     expect(text(html.slice(html.indexOf('<footer')))).toContain(dict[lang]['note.opensource']);
     const section = html.match(/<section[^>]*id="pro"[^>]*>([\s\S]*?)<\/section>/)![1];
-    expect(section).toContain(`href="${pagePath(lang, 'pro')}"`);
+    expect(section).toContain(`href="https://find.oiloil.org${pagePath(lang, 'pro')}"`);
     expect(html).not.toContain('id="compare"');
     expect(html).not.toContain('id="open-source"');
   });
   it('renders an accessible three-column comparison after pricing and before the FAQ, with explicit Pro-only availability', () => {
     const html = renderToStaticMarkup(createElement(Pro));
     const section = html.match(/<section[^>]*id="compare"[^>]*>([\s\S]*?)<\/section>/)![1];
-    expect(html.indexOf('id="compare"')).toBeGreaterThan(html.indexOf('/api/checkout'));
+    expect(html.indexOf('id="compare"')).toBeGreaterThan(html.indexOf('</section>', html.indexOf('id="pro"')));
     expect(html.indexOf('id="compare"')).toBeLessThan(html.indexOf(`<h2>${proCopy[lang].questions}</h2>`));
     expect(text(section)).toContain(proCopy[lang].compare.title);
     expect(text(section.match(/<caption[^>]*>([\s\S]*?)<\/caption>/)![1])).toBe(proCopy[lang].compare.title);

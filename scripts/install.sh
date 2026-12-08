@@ -3,12 +3,11 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APPLICATIONS_DIR="${OILFIND_INSTALL_DIR:-/Applications}"
-APP_NAME='oil-spotlight.app'
+APP_NAME='Oil Spotlight.app'
 BUNDLE_ID='com.oiloil.find'
 PROCESS_NAME='OilFind'
 SOURCE_APP="$PROJECT_DIR/build/$APP_NAME"
 DESTINATION="$APPLICATIONS_DIR/$APP_NAME"
-LEGACY_PATH="$APPLICATIONS_DIR/Oil Find.app"
 
 "$PROJECT_DIR/scripts/build-app.sh"
 [[ -d "$SOURCE_APP" ]] || { printf 'Built app is missing: %s\n' "$SOURCE_APP" >&2; exit 1; }
@@ -22,10 +21,15 @@ if [[ -e "$DESTINATION" || -L "$DESTINATION" ]]; then
     [[ ! -L "$DESTINATION" && "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$DESTINATION/Contents/Info.plist")" == "$BUNDLE_ID" ]] || {
         printf 'Unexpected app at the installation path: %s\n' "$DESTINATION" >&2; exit 1;
     }
-elif [[ -d "$LEGACY_PATH" && ! -L "$LEGACY_PATH" &&
-        "$(/usr/libexec/PlistBuddy -c 'Print :OilFindUpdateChannel' "$LEGACY_PATH/Contents/Info.plist" 2>/dev/null)" == spotlight-fork &&
-        "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$LEGACY_PATH/Contents/Info.plist")" == "$BUNDLE_ID" ]]; then
-    previous="$LEGACY_PATH"
+else
+    for legacy in "$APPLICATIONS_DIR/oil-spotlight.app" "$APPLICATIONS_DIR/Oil Find.app"; do
+        if [[ -d "$legacy" && ! -L "$legacy" &&
+              "$(/usr/libexec/PlistBuddy -c 'Print :OilFindUpdateChannel' "$legacy/Contents/Info.plist" 2>/dev/null)" == spotlight-fork &&
+              "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$legacy/Contents/Info.plist" 2>/dev/null)" == "$BUNDLE_ID" ]]; then
+            previous="$legacy"
+            break
+        fi
+    done
 fi
 
 if pgrep -x "$PROCESS_NAME" >/dev/null; then
@@ -38,7 +42,7 @@ if pgrep -x "$PROCESS_NAME" >/dev/null; then
     if kill -0 "$QUIT_REQUEST_PID" 2>/dev/null; then kill "$QUIT_REQUEST_PID" 2>/dev/null || true; fi
     wait "$QUIT_REQUEST_PID" 2>/dev/null || true
     if pgrep -x "$PROCESS_NAME" >/dev/null; then
-        printf '%s did not quit within 5 seconds.\n' "$PROCESS_NAME" >&2
+        printf '%s\n' 'Oil Spotlight did not quit within 5 seconds.' >&2
         exit 1
     fi
 fi

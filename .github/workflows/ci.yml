@@ -62,12 +62,12 @@ jobs:
       - name: Build and verify release app
         run: |
           scripts/build-app.sh
-          scripts/verify-release-app.sh "build/oil-spotlight.app"
-          ditto -c -k --sequesterRsrc --keepParent "build/oil-spotlight.app" build/oil-spotlight-ci.zip
+          scripts/verify-release-app.sh "build/Oil Spotlight.app"
+          ditto -c -k --sequesterRsrc --keepParent "build/Oil Spotlight.app" build/oil-spotlight-ci.zip
           archive_check="$(mktemp -d)"
           trap 'rm -rf "$archive_check"' EXIT
           ditto -x -k build/oil-spotlight-ci.zip "$archive_check"
-          scripts/verify-release-app.sh "$archive_check/oil-spotlight.app"
+          scripts/verify-release-app.sh "$archive_check/Oil Spotlight.app"
           uv run --no-project python Tests/Scripts/test_packaged_launch.py build/oil-spotlight-ci.zip
       - name: Upload verified release app
         uses: actions/upload-artifact@v4

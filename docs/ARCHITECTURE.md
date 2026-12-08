@@ -281,7 +281,7 @@ playground xcarchive dsym rtfd scptd lproj logicx band screenstudio pages number
 
 ## 更新
 
-oil-spotlight 独立维护版本和 build，发布说明来自 site/content/releases.ts。发布流程以已自签名并通过隔离启动检查的 ZIP 生成大小及 SHA-256 清单。ZIP 和 oil-spotlight-update.json 随同一条 GitHub Release 发布，流程见 [版本与发布](RELEASING.md)。
+Oil Spotlight 独立维护版本和 build，发布说明来自 site/content/releases.ts。发布流程以已自签名并通过隔离启动检查的 ZIP 生成大小及 SHA-256 清单。ZIP 和 oil-spotlight-update.json 随同一条 GitHub Release 发布，流程见 [版本与发布](RELEASING.md)。
 
 标记为 OilFindUpdateChannel=spotlight-fork 的发布应用只从 Sigurd-git/oil-Spotlight 的 GitHub Releases 检查更新。检查选择最高的公开正式 fork 标签，并逐项比对版本、资产路径、下载大小和 GitHub 记录的 SHA-256。只有匹配当前版本与 build 且可用的发布才显示已是最新。缺少资产、清单不一致、发布落后和系统不兼容分别处理。启动 30 秒后自动检查，随后每 24 小时检查一次。手动检查忽略跳过版本的偏好。
 
@@ -356,17 +356,17 @@ Space 预览只在用户开始浏览结果且开启对应偏好时触发，文�
 
 默认全局快捷键为 ⌘Space，默认注册值来自 UserDefaults 注册域；已保存的 `hotKeyCode` 与 `hotKeyModifiers`（包括用户自定义值）会覆盖注册默认值。若默认 ⌘Space 注册失败，AppDelegate 会临时尝试注册旧快捷键 ⇧⌘F，并显示实际绑定状态；该回退不写入或覆盖保存的快捷键。设置页提供 Spotlight 系统快捷键入口、路径提示、重试及自定义录制。快捷键录制器的 Delete 重置为新的 ⌘Space。⌘0…⌘4 按应用层 `SearchScope.allCases` 顺序切换全部、应用、文件、设置、剪贴板范围；⌥⌘1…9 选择文件类型。Tab 在文件范围切换文件类型；数字快捷键按修饰键和面板上下文分发。
 
-### 官网边界
+### 应用与上游网站源码
 
-Oil Find 是 MIT 许可证下的免费开源软件，搜索始终可用。应用不包含试用、付款、激活、设备身份或授权网络请求。启动时静默尽力删除旧版授权文件、偏好与试用钥匙串项，失败不影响使用。
+Oil Spotlight 是 MIT 许可证下的免费开源软件，搜索始终可用。应用不包含试用、付款、激活、设备身份或授权网络请求。启动时静默尽力删除旧版授权文件、偏好与试用钥匙串项，失败不影响使用。
 
 `AppLanguage` 管理系统默认、简体中文和英文三种语言选择；语言偏好保存在 UserDefaults，`Sources/OilFindApp/L10n.swift` 是免费应用界面文案的唯一来源。语言变化通知搜索面板、菜单、欢迎页、设置及更新窗口即时重新显示文案。
 
-`site/` 是 Next.js App Router、React 和 TypeScript 官网，使用 pnpm 开发，运行时依赖包括 `next`、`react`、`react-dom` 与用于 Pro 许可接口的 `stripe`。中文首页为 `/`，英文首页为 `/en`；首页包含可交互的文件查询演示及搜索范围演示，并保留上游 Pro 介绍、结账、许可激活与恢复流程。演示数据必须是代码中定义的合成样例；不得访问访问者剪贴板、文件系统、输入历史或调用搜索引擎 API。网页搜索演示只在提交后导航到所选引擎。中文、英文页面均说明剪贴板默认关闭、加密存储和用户控制。更新日志位于 `/changelog` 与 `/en/changelog`。旧 `/activated`、`/recover` 及对应英文路径永久重定向到各自语言首页。官网的 oil-spotlight 下载链接与应用更新使用同一 GitHub 仓库。Pro 结账和许可接口使用 Stripe；本地开发按官网文档配置所需环境变量。
+`site/` 保留上游 Oil Find 的 Next.js App Router、React 和 TypeScript 网站源码，使用 pnpm 开发，运行时依赖包括 `next`、`react`、`react-dom` 与用于 Pro 许可接口的 `stripe`。中文首页为 `/`，英文首页为 `/en`；首页包含可交互的文件查询演示及搜索范围演示，并保留上游 Pro 介绍、结账、许可激活与恢复流程。演示数据必须是代码中定义的合成样例；不得访问访问者剪贴板、文件系统、输入历史或调用搜索引擎 API。网页搜索演示只在提交后导航到所选引擎。中文、英文页面均说明剪贴板默认关闭、加密存储和用户控制。更新日志位于 `/changelog` 与 `/en/changelog`。Oil Spotlight 的下载和更新指向本 fork 的 GitHub Releases。上游的 Pro、购买说明与授权找回链接指向 Oil Find 官方网站。仓库保留 Stripe 结账与许可接口供本地验证，开发说明见 [site/README.md](../site/README.md)。
 
 网站演示的固定样例数、状态和交互反馈不是应用索引内容，也不能被描述成真实设备上的性能测量。范围演示使用人工定义的文件、应用、设置和剪贴板样例；计算与换算显示示例结果，不在浏览器执行真实计算。网站输入期间不联网；只有用户提交网页搜索表单时才按所选引擎导航。`/privacy` 与 `/en/privacy` 共用双语隐私文案，分别说明 fork 的本地搜索、剪贴板、截图及网络边界，并保留上游 Mac App Store、直售和网站条款；上游 Developer ID 与公证声明须明确适用上游正式下载包。项目的 macOS 部署目标不等于 macOS 14 或 15 实机验证；百万级索引和延迟描述只有在对应机器、索引、命令、样本及结果可复现时才可作为实测结论。
 
-版本与 build 来自 `Resources/Info.plist`。`scripts/build-app.sh --debug` 打包的调试版只允许 `--snapshot` 和显式受控测试入口，普通启动在创建索引或文件监控之前以状态 2 退出。需要文件结果的快照必须提供 `--db` 测试索引，不再默认读取真实用户索引。直接分发的 Debug 包使用独立的 `com.oiloil.find.debug` 身份、临时签名且不注册正式 URL scheme。本 fork 配置固定本地签名时，Debug 包的 Info.plist 同样改用 `com.oiloil.find.debug` 并移除 URL scheme，但代码签名保留固定证书与 `com.oiloil.find` 标识并嵌入原固定剪贴板密钥服务，因为该服务只接受此签名身份；受控 `--capture-upgrade-probe` 用它验证跨构建恢复，普通启动同样以状态 2 退出。Debug 启动检查在暂存包上运行，失败时保留旧的 Debug 包。Debug 打包和 CI 会在隔离用户目录、禁止真实用户目录、挂载目录、网络及 FSEvents 服务访问的子进程中验证启动拒绝和快照退出，测试超时会回收自身进程。正式版没有快照入口。正式版在签名前移除包含本机源码路径的调试符号；调试版保留调试信息。`scripts/package.sh` 生成版本安装包、通用下载包与更新清单，不执行部署。
+版本与 build 来自 `Resources/Info.plist`。`scripts/build-app.sh --debug` 打包的调试版只允许 `--snapshot` 和显式受控测试入口，普通启动在创建索引或文件监控之前以状态 2 退出。需要文件结果的快照必须提供 `--db` 测试索引，不再默认读取真实用户索引。直接分发的 Debug 包使用独立的 `com.oiloil.find.debug` 身份、临时签名且不注册正式 URL scheme。本 fork 配置固定本地签名时，Debug 包的 Info.plist 同样改用 `com.oiloil.find.debug` 并移除 URL scheme，但代码签名保留固定证书与 `com.oiloil.find` 标识并嵌入原固定剪贴板密钥服务，因为该服务只接受此签名身份；受控 `--capture-upgrade-probe` 用它验证跨构建恢复，普通启动同样以状态 2 退出。Debug 启动检查在暂存包上运行，失败时保留旧的 Debug 包。Debug 打包和 CI 会在隔离用户目录、禁止真实用户目录、挂载目录、网络及 FSEvents 服务访问的子进程中验证启动拒绝和快照退出，测试超时会回收自身进程。正式版没有快照入口。正式版在签名前移除包含本机源码路径的调试符号；调试版保留调试信息。`scripts/package.sh` 生成版本安装包和更新清单。
 
 更新端到端演练使用系统临时目录内的独立副本。由于日常 Debug 包使用独立身份，演练 fixture 需要设回正式测试标识 `com.oiloil.find` 并重新签名，以检验更新器的正式身份约束；演练入口仍会核验应用与输出路径位于临时目录。
 

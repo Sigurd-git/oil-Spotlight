@@ -36,8 +36,8 @@ it.each(['zh', 'en'] as const)('uses semantic syntax and keyboard tables and the
   expect(keyboardRows[lang]).toEqual(rows);
   const clearQuery = keyboardRows[lang].find(([key]) => key === '⌘⌫');
   const expectedClearQuery = lang === 'zh'
-    ? '清空整个搜索框；文件和剪贴板记录的删除使用右键菜单'
-    : 'Clear the entire search field; use the context menu to delete files or clipboard entries';
+    ? '清空搜索框。文件或剪贴板条目可从右键菜单删除。'
+    : 'Clear the search field. Use the context menu to delete a file or clipboard entry.';
   expect(clearQuery).toEqual(['⌘⌫', expectedClearQuery]);
   expect(clearQuery).toEqual(['⌘⌫', specification.keyboard[lang].clearQuery]);
   for (const { queries } of syntaxRows(lang)) for (const query of queries) expect(html).toContain(`aria-label="${referenceCopy[lang].copy}: ${query.replace(/>/g, '&gt;')}"`);

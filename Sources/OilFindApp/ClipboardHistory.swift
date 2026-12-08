@@ -845,7 +845,7 @@ final class ClipboardHistory: ObservableObject {
         guard !snapshot else { return }
         captureGeneration += 1; lastChangeCount = pasteboard.changeCount; latestCopyToken = nil
         guard enabled, !paused, let content else { return }
-        let entry = ClipboardEntry(content: content, copiedAt: clock(), sourceBundleID: Bundle.main.bundleIdentifier, sourceName: "oil-spotlight")
+        let entry = ClipboardEntry(content: content, copiedAt: clock(), sourceBundleID: Bundle.main.bundleIdentifier, sourceName: "Oil Spotlight")
         if store.record(entry, now: clock()) { changed() }
     }
 

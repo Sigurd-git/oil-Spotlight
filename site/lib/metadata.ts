@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import { activatedCopy, commonCopy, dict, pagePath, proCopy, recoverCopy, type Language, type SitePage } from '@/content/dict';
+import { activatedCopy, commonCopy, dict, pagePath, proCopy, recoverCopy, UPSTREAM_WEBSITE, type Language, type SitePage } from '@/content/dict';
 import { syntaxCopy, everythingCopy } from '@/content/search-reference';
 import { privacyCopy } from '@/content/privacy';
 import { changelogTitle } from '@/content/releases';
 
-export const siteURL = 'https://find.oiloil.org';
+export const siteURL = UPSTREAM_WEBSITE;
 
 export function languageAlternates(page: SitePage, absolute = false) {
   const prefix = absolute ? siteURL : '';
@@ -14,8 +14,8 @@ export function languageAlternates(page: SitePage, absolute = false) {
 export function siteMetadata(lang: Language, page: SitePage = 'home'): Metadata {
   const hidden = page === 'activated' || page === 'recover';
   const reference = page === 'syntax' ? syntaxCopy[lang] : page === 'everything-for-mac' ? everythingCopy[lang] : null;
-  const title = reference ? reference.title : page === 'home' ? dict[lang].title : page === 'pro' ? proCopy[lang].pageTitle : page === 'privacy' ? privacyCopy[lang].pageTitle : page === 'activated' ? activatedCopy[lang].title : page === 'recover' ? recoverCopy[lang].title : `${changelogTitle[lang]} · oil-spotlight`;
-  const description = reference ? reference.description : page === 'home' ? dict[lang].description : page === 'pro' ? proCopy[lang].description : page === 'privacy' ? privacyCopy[lang].description : page === 'changelog' ? (lang === 'zh' ? 'oil-spotlight 每个版本的更新内容。' : 'What changed in each version of oil-spotlight.') : null;
+  const title = reference ? reference.title : page === 'home' ? dict[lang].title : page === 'pro' ? proCopy[lang].pageTitle : page === 'privacy' ? privacyCopy[lang].pageTitle : page === 'activated' ? activatedCopy[lang].title : page === 'recover' ? recoverCopy[lang].title : `${changelogTitle[lang]} · ${commonCopy.brand}`;
+  const description = reference ? reference.description : page === 'home' ? dict[lang].description : page === 'pro' ? proCopy[lang].description : page === 'privacy' ? privacyCopy[lang].description : page === 'changelog' ? (lang === 'zh' ? `${commonCopy.brand} 每个版本的更新内容。` : `What changed in each version of ${commonCopy.brand}.`) : null;
   const image = { url: `/assets/og/${page === 'pro' ? 'pro' : 'home'}.${lang}.png`, width: 1200, height: 630, alt: page === 'pro' ? proCopy[lang].pageTitle : dict[lang].title };
   return {
     metadataBase: new URL(siteURL),

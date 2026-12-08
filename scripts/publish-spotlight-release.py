@@ -81,7 +81,7 @@ def publish(tag, commit, directory):
                     raise ValueError("The bundle build number must increase with each release.")
         if current is None:
             notes = "\n\n".join("\n".join(f"- {line}" for line in manifest["notes"][lang]) for lang in ("zh", "en"))
-            release_command("create", tag, "--verify-tag", "--draft", "--title", f"oil-spotlight {version}",
+            release_command("create", tag, "--verify-tag", "--draft", "--title", f"Oil Spotlight {version}",
                             "--notes-file", "-", content=notes.encode())
             current = json.loads(release_command("view", tag, "--json", "apiUrl,isDraft"))
             if not current["isDraft"]:

@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>oil-spotlight</string>
+	<string>Oil Spotlight</string>
 	<key>CFBundleExecutable</key>
 	<string>OilFind</string>
 	<key>CFBundleIconFile</key>
@@ -11,7 +11,7 @@
 	<key>CFBundleIdentifier</key>
 	<string>com.oiloil.find</string>
 	<key>CFBundleName</key>
-	<string>oil-spotlight</string>
+	<string>Oil Spotlight</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -38,11 +38,11 @@
 	<key>OilFindUpdateChannel</key>
 	<string>spotlight-fork</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>oil-spotlight 需要读取这里的文件名来建立搜索索引。</string>
+	<string>Oil Spotlight 需要读取这里的文件名来建立搜索索引。</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>oil-spotlight 需要读取这里的文件名来建立搜索索引。</string>
+	<string>Oil Spotlight 需要读取这里的文件名来建立搜索索引。</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>oil-spotlight 需要读取这里的文件名来建立搜索索引。</string>
+	<string>Oil Spotlight 需要读取这里的文件名来建立搜索索引。</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 </dict>

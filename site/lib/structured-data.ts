@@ -1,4 +1,4 @@
-import { dict, footerQuestions, pagePath, proCopy, RELEASES_URL, type Language } from '@/content/dict';
+import { commonCopy, dict, footerQuestions, GITHUB_URL, proCopy, RELEASES_URL, type Language } from '@/content/dict';
 import { everythingCopy } from '@/content/search-reference';
 import { siteURL } from './metadata';
 
@@ -19,12 +19,12 @@ export function pageStructuredData(lang: Language, page: 'home' | 'pro' | 'every
     '@context': 'https://schema.org',
     '@graph': [
       {
-        '@type': 'SoftwareApplication', name: 'oil-spotlight', description: dict[lang].description,
-        url: siteURL + pagePath(lang), operatingSystem: 'macOS 14+', applicationCategory: 'UtilitiesApplication',
+        '@type': 'SoftwareApplication', name: commonCopy.brand, description: dict[lang].description,
+        url: GITHUB_URL, operatingSystem: 'macOS 14+', applicationCategory: 'UtilitiesApplication',
         downloadUrl: RELEASES_URL,
         image: `${siteURL}/assets/icon.png`,
         offers: [
-          { '@type': 'Offer', name: 'oil-spotlight', price: 0, priceCurrency: lang === 'zh' ? 'CNY' : 'USD', url: RELEASES_URL },
+          { '@type': 'Offer', name: commonCopy.brand, price: 0, priceCurrency: lang === 'zh' ? 'CNY' : 'USD', url: RELEASES_URL },
         ],
       },
       faqSchema(footerQuestions(lang)),

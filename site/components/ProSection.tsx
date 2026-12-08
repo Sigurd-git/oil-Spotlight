@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { pagePath, proCopy, type Language } from '@/content/dict';
+import { UPSTREAM_REPOSITORY, UPSTREAM_WEBSITE, pagePath, proCopy, type Language } from '@/content/dict';
 import { Icon } from './Icon';
 import { PriceAmount } from './PriceAmount';
 import panel from './SearchPanel.module.css';
@@ -17,26 +17,26 @@ export function ProSection({ lang, standalone = false }: { lang: Language; stand
     <div className={styles.intro}>
       <div className={styles.identity}>
         <Image src="/assets/pro-icon.png" width={64} height={64} alt="" unoptimized />
-        <p>{t.title}</p>
+        <p>{t.nav}</p>
       </div>
       <Heading className={styles.heading}>{t.headline}</Heading>
       <p className={styles.subtitle}>{t.subtitle}</p>
       {!standalone && <ul className={styles.capabilities}>
         {t.features.map(feature => <li key={feature.title}>{feature.title}</li>)}
       </ul>}
-      <p className={styles.price}><PriceAmount lang={lang} /><span>{t.priceUnit}</span></p>
+      {standalone && <p className={styles.price}><PriceAmount lang={lang} /><span>{t.priceUnit}</span></p>}
       <div className={styles.actions}>
-        <a className="btn dark big" href={standalone ? `/api/checkout?plan=lifetime&lang=${lang}` : pagePath(lang, 'pro')}>
-          {standalone ? t.buy : <>{t.learn} <span aria-hidden="true">→</span></>}
+        <a className="btn dark big" href={UPSTREAM_WEBSITE + pagePath(lang, 'pro')}>
+          {t.learn} <span aria-hidden="true">↗</span>
         </a>
-        <a className="btn soft big" href="/downloads/Oil-Find.zip">{t.download}</a>
+        {standalone && <a className="btn soft big" href={UPSTREAM_REPOSITORY + '/releases/latest'}>{t.download}</a>}
       </div>
       {standalone && <ul className={styles.terms}>{t.terms.map(term => <li key={term}>{term}</li>)}</ul>}
-      <div className={styles.trial}>
+      {standalone && <div className={styles.trial}>
         <p>{t.trialNote}</p>
-        {standalone && <p>{t.trialReassurance}</p>}
-        {standalone && <a href="#compare">{t.compareLink} <span aria-hidden="true">↓</span></a>}
-      </div>
+        <p>{t.trialReassurance}</p>
+        <a href="#compare">{t.compareLink} <span aria-hidden="true">↓</span></a>
+      </div>}
     </div>
     <div className={styles.demo}>
       <div className={`${panel.panel} ${styles.panel}`} aria-hidden="true">

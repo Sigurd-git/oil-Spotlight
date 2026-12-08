@@ -1,206 +1,85 @@
-# oil-spotlight
+# Oil Spotlight
 
-<p align="center">
-  <a href="https://github.com/Sigurd-git/oil-Spotlight/releases"><b>Download oil-spotlight</b></a>
-  &nbsp;·&nbsp;
-  <a href="https://find.oiloil.org/en">Website</a>
-  &nbsp;·&nbsp;
-  <a href="./README.zh-CN.md">简体中文</a>
-</p>
+[Download Oil Spotlight](https://github.com/Sigurd-git/oil-Spotlight/releases/latest) · [Release history](https://github.com/Sigurd-git/oil-Spotlight/releases) · [简体中文](./README.zh-CN.md)
 
-oil-spotlight is developed independently from [upstream Oil Find](https://github.com/oil-oil/oil-find). It incorporates upstream changes and maintains its own versions and GitHub releases.
+Oil Spotlight is a free, open-source macOS launcher based on [Oil Find](https://github.com/oil-oil/oil-find). It brings files, apps, system settings, clipboard history, and supported local AI conversations into one search panel. This fork incorporates upstream changes and maintains its own versions and releases.
 
-oil-spotlight is a native macOS search panel. Press ⌘Space by default. If that shortcut cannot register because of Spotlight, the app temporarily tries ⇧⌘F and provides a Spotlight settings link, directions and retry in Settings. You can also turn off the Spotlight search shortcut in System Settings → Keyboard → Keyboard Shortcuts → Spotlight. Upgrades preserve an existing custom shortcut.
+![Oil Spotlight search panel showing apps, settings, and files from sample data](./assets/readme/launcher-en.png)
 
-Use Settings → General → **Show in Menu Bar** to hide the menu bar icon. To show it again, open the search panel with the global shortcut or reopen oil-spotlight and choose Settings in the panel.
+## Install and update
 
-All file-name search features are in the free, open-source version. External drives are searchable while connected; after you unplug one, its files are no longer searchable in the free version. Searching unplugged drives and image or document contents is part of the separate paid upstream [Oil Find Pro](#oil-find-pro) add-on. Unified search, clipboard history and Spotlight shortcut handling are part of this fork's macOS app.
+Oil Spotlight runs on an **Apple silicon Mac with macOS 14 or later**.
 
-## Why it's fast
+1. Open a package from the fork's GitHub Releases and move the app to Applications. The published 1.8.3 ZIP contains `oil-spotlight.app`. [Latest download](https://github.com/Sigurd-git/oil-Spotlight/releases/latest)
+2. Open the app. Releases use the fork's self-signed certificate. If macOS blocks the first launch, go to **System Settings → Privacy & Security → Open Anyway**.
+3. Press **⌘Space** to search. When macOS Spotlight already holds the shortcut, Oil Spotlight tries **⇧⌘F**. Open Settings to change the shortcut or follow the link to macOS Spotlight shortcuts.
 
-- **File names live in one contiguous block of memory.** Hundreds of thousands of names are stored column by column and scanned front to back, with no per-file objects.
-- **Matching runs in C with NEON.** Character comparisons use Apple silicon's vector instructions in batches.
-- **Results narrow incrementally.** Typing one more character only searches what already matched.
-- **Only changes get updated.** FSEvents reports what changed and the index is updated incrementally. After a restart, oil-spotlight catches up from where it left off.
+Automatic update checks are on by default. You can also choose **Check for Updates** from the menu bar or Settings. The app uses this fork's GitHub Releases and verifies the package before installing it. [Release process](./docs/RELEASING.md)
 
-Dependency folders, app and package internals, Library and system folders are excluded by default. You can adjust the index scope in Settings. File search supports pinyin, name and path conditions, wildcards, and kind, size and modification-date filters.
+## Search and capture
 
-## Other search scopes
+- **Files and apps.** Search file names and paths with pinyin, wildcards, regular expressions, and filters. Select multiple files to copy or move them to the Trash. Quick Look, Finder reveal, and drag and drop are available from the results. External drives are searchable while connected.
+- **Local AI conversations.** Search saved Claude Code sessions, including desktop Code sessions, Codex, and WorkBuddy. Open a match in its original app. In the Files scope, choose **AI Topics** to show conversations only. [Indexing and supported sources](./docs/AI_TOPICS.md)
+- **Clipboard history.** Turn it on in Settings to search and restore text, links, images, and file groups. File entries store paths. Direct paste into the previous app uses macOS Accessibility permission. History can be paused, cleared, or limited by source app.
+- **Calculations and web search.** Calculate `sqrt(81)+2^3` or convert units offline. Currency conversion is separately configurable and uses public ECB reference rates. Open a URL or submit a search with `web:`.
+- **Screenshots.** Ordinary captures freeze the screen before you select a region or window, preserving visible context menus and floating windows. Annotate, redact, copy, or save the result. The editor also supports manual scrolling capture, local OCR on request, and pinning. [Capture controls and history](./docs/CAPTURE.md)
 
-The panel offers All, Apps, Files, Settings and Clipboard scopes, switchable with ⌘0…⌘4. Use ⌥⌘1…9 for file-type filters. File results retain Quick Look, path copying, Finder reveal and drag-and-drop.
+## Keyboard shortcuts
 
-When you enter a query in All, matching apps appear first, followed by files, system settings and clipboard history. Use the up and down buttons in Settings → Search → All Results Order to change the order. Clipboard matches appear after you enable clipboard history.
-
-Local Claude Code, Claude desktop Code, Codex and WorkBuddy conversation search is free and open source. All includes matching conversations alongside the other sources. In Files, the AI Topics filter shows conversations only; the five scopes keep their existing shortcuts. Conversation titles and visible messages have a separate local index, and their results use conversation actions instead of file operations. Sources can be disabled individually in Settings. See [AI topic indexing](docs/AI_TOPICS.md) for source and privacy boundaries.
-
-Press ⌘⌫ to clear the entire search field. By default, a query expires after the panel has been closed for 1 minute and clears on the next opening. Brief app switches keep it; it never clears while you are typing. In Settings → Search → Clear Search Query, choose immediately after closing, 1 minute, 5 minutes, 15 minutes, or always keep. Scope and filter preferences remain selected.
-
-![Unified search using synthetic examples](./assets/readme/launcher-en.png)
-
-Clipboard history is off by default and starts recording only after you first enable it. It records eligible text and links, raster images from the clipboard, and path references to local files and folders. Upgrades preserve your enabled state and preferences, and existing text history remains compatible with the encrypted archive. A group of files copied in Finder becomes one history entry; the list shows names and a count, and you can search by file name or path. A copied screenshot or other supported clipboard image is kept in its original encoded format with format and pixel-dimension metadata. PNG, JPEG, TIFF, GIF, HEIC, WebP, BMP and other raster formats decodable by system ImageIO are supported; each image is limited to 16 MiB and 64 megapixels. Images are not OCR-processed or sent over the network. Finder copies of image files remain path references and are not read.
-
-Double-click a clipboard entry or press Return to close the panel and paste after the original app regains focus. Direct paste requires macOS Accessibility access and uses the app's Edit → Paste command when posting ⌘V is unavailable. If a check fails, oil-spotlight copies the entry and shows a message. Image entries show a thumbnail and support preview with ⌘Y. Press ⌘C to restore the image to the system clipboard, preserving its original representation and adding a compatible PNG when it fits the image limit. Select a file history entry and press ⌘C to restore the whole group as file URLs, then return to Finder and press ⌘V to copy the files. History stores file paths without backing up files or reading their contents. Files moved or deleted from those paths cannot be recovered from history. Before copying, the app checks every file in the group on a background queue. A missing path or a two-second deadline preserves the current clipboard. Changing the query, selected entry or panel state cancels the pending action before any write.
-
-![Clipboard image history using a synthetic screenshot](./assets/readme/clipboard-images-en.png)
-
-Default retention is 7 days and up to 500 entries, configurable to 1–365 days and 1–10,000 entries. Each text entry is limited to 256 KiB in UTF-8. Each file entry allows up to 1,000 paths with a combined UTF-8 size of at most 256 KiB. Total history storage remains limited to 32 MiB. History, including image bytes and file path references, is encrypted locally and protected with Keychain. Password managers are excluded by default; you can exclude other source apps, pause capture or clear history. File promises whose contents have not yet been generated and items marked concealed, transient or autogenerated are not captured.
-
-If Keychain access fails, the original encrypted file is preserved, new entries stay in memory, and Settings shows the storage error. Click “Authorize History Storage” to request system authorization. After the original history loads successfully, it is merged with current entries and saved; failed authorization never overwrites the original file.
-
-![Clipboard history using synthetic examples](./assets/readme/clipboard-en.png)
-
-Enter `(23+324)*2131`, `sqrt(81)+2^3`, or `sin(π/2)` in All to see the result. The calculator accepts full-width digits and operators, nested parentheses, percentages, powers and common math functions. Trigonometric functions use radians. Calculations and unit conversions run offline.
-
-Enter a URL to open it. DuckDuckGo is the default web search engine, with Google and Bing as options. Choose a web result for a regular query or enter `web:` to request web search explicitly. The browser opens only when you activate that result. Typing does not send queries to a search engine.
-
-In All, enter `100 usd in to rmb`, `100 USD to CNY`, or `100美元转人民币` to convert currencies; RMB is an alias for CNY. Results use [ECB daily reference rates through Frankfurter](https://frankfurter.dev/), show the rate date, and can be copied with Return or ⌘C. The first complete currency expression asynchronously fetches a fixed currency list; amounts and full queries remain on this Mac. Ordinary file searches, calculations, and unit conversions do not request exchange rates. Public rates are cached locally for 24 hours and refreshed in the background when expired. Cached results are labeled when the service is unavailable; without usable rates, press Return to retry. Reference rates exclude bank fees and live trading prices. Currency Conversion can be disabled in Settings → Search.
-
-![Currency conversion using synthetic rates and an example date](./assets/readme/currency-en.png)
-
-## Native screenshot tools
-
-Still screenshots freeze the screen before selection, so the preview and saved image retain visible context menus and floating windows.
-
-Press **⌘⇧4** or search for “screenshot”. After selecting a region or window, use the toolbar to add arrows, rectangles, ellipses, freehand marks, text or opaque redaction. Press **Return** to copy the finished image, or use the toolbar to save PNG / JPEG or open the full editor. **R** reselects, **Space** toggles window and region selection, and **Esc** cancels. **⌃⇧⌘4** or “copy screenshot” copies the selection as soon as you release the mouse. Set each shortcut separately in Capture settings.
-
-The full editor also supports moving and resizing annotations, cropping, mosaic, stickers, reusable annotations, local Vision OCR and pinning images. Use it with full-screen or scrolling captures, image files, clipboard images and editable screenshot history. Reselecting from the full editor keeps the current document and edits. Pins support resizing, opacity and all-desktop display, and last for this session.
-
-Screenshot history is independent of clipboard history: encrypted defaults of **7 days, 100 images, 256 MiB**; disable or adjust it in Settings → Capture. Editable history keeps the original **before redaction**; exported images contain flattened pixels only. The first capture needs Screen Recording permission. If macOS occupies ⌘⇧4, the Capture settings explain how to disable the matching system shortcut; search and menu entries remain available. See [capture behavior, limits and privacy](./docs/CAPTURE.md).
-
-![Native screenshot editor using a synthetic image](./assets/readme/capture-editor-en.png)
-
-## Search syntax
-
-| Type | Meaning |
+| Shortcut | Action |
 | --- | --- |
-| `wd`, `wendang` | Pinyin initials or full pinyin, finds 文档 |
-| `foo bar` | Contains both foo and bar |
-| `foo \| bar` | Contains foo or bar |
-| `readme !node_modules` | Contains readme, not inside node_modules |
-| `*.png` | Wildcards match the whole name |
-| `~/Desktop/ png` | Only under the Desktop |
-| `ext:pdf;docx`, `ext:pdf,docx` | By extension. Separate multiple extensions with a semicolon or comma. |
-| `noext:` | Files without an extension, such as `Makefile` or `.env` |
-| `kind:image` | By kind: folder, app, doc, image, video, audio, code, archive |
-| `file:`, `folder:` | Files only, or folders only |
-| `size:>10mb`, `size:1mb..5mb` | By size |
-| `dm:today`, `dm:week`, `dm:2026-10-01` | By modification date |
-| `regex:^IMG_\d+` | Regular expressions |
+| <kbd>⌘Space</kbd> | Open search (default) |
+| <kbd>⇧⌘F</kbd> | Temporary fallback if ⌘Space cannot register |
+| <kbd>⌘0…4</kbd> | Switch All, Apps, Files, System Settings, and Clipboard scopes |
+| <kbd>Tab / ⇧Tab</kbd> | Cycle within the current level |
+| <kbd>⌥↓ / ⌥↑</kbd> | Enter file types in Files / return to search scopes. Esc also returns. |
+| <kbd>⌥⌘1…9</kbd> | Select a file type |
+| <kbd>Return</kbd> | Run the selected result, such as opening a file, copying a calculation, or pasting a clipboard entry |
+| <kbd>⌘Return</kbd> | Reveal the selected file in Finder |
+| <kbd>⌘Y</kbd> | Quick Look a file or preview a clipboard entry |
+| <kbd>⌘C</kbd> | Copy selected query text or the current result |
+| <kbd>⌥⌘C</kbd> | Copy a file path |
+| <kbd>⇧⌘C</kbd> | Copy a file name |
+| <kbd>⌘⌫</kbd> | Clear the search field. Use the context menu to delete a file or clipboard entry. |
+| <kbd>⌘K</kbd> | Clear the search field and keep typing |
+| <kbd>⌘/</kbd> | Open the search syntax reference |
+| <kbd>⌘⇧4 / ⌃⇧⌘4</kbd> | Capture and edit / capture and copy |
 
-You can paste paths straight from a terminal or editor: `file://` URLs, quoted or escaped paths and paths ending in `:line:column` all work. Press ⌘/ in the search field for a syntax reference.
+Try `wd` for 文档, `ext:pdf` for PDFs, `~/Desktop/ png` to search inside Desktop, or `dm:today ext:md` for Markdown files changed today.
 
-## Keyboard
+## Oil Spotlight and upstream Oil Find
 
-| Key | Action |
-| --- | --- |
-| <kbd>⌘</kbd><kbd>Space</kbd> | Open search (default) |
-| <kbd>⇧</kbd><kbd>⌘</kbd><kbd>F</kbd> | Temporary fallback if ⌘Space cannot register |
-| <kbd>⌘</kbd><kbd>0</kbd>…<kbd>4</kbd> | Switch All, Apps, Files, Settings and Clipboard scopes |
-| <kbd>⌥</kbd><kbd>⌘</kbd><kbd>1</kbd>…<kbd>9</kbd> | Choose file type |
-| <kbd>Return</kbd> | Execute the result: open, copy a calculation, or paste a clipboard entry |
-| <kbd>⌘</kbd><kbd>Return</kbd> | Files: show in Finder |
-| <kbd>⌘</kbd><kbd>Y</kbd> | Files: Quick Look; clipboard: preview text or image |
-| <kbd>⌘</kbd><kbd>C</kbd> | Copy selected query text first, otherwise the result's file, text or URL; clipboard images and file groups restore usable clipboard representations |
-| <kbd>⌥</kbd><kbd>⌘</kbd><kbd>C</kbd> | Files: copy path |
-| <kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd> | Files: copy name |
-| <kbd>⌘</kbd><kbd>⌫</kbd> | Clear the entire search field; use the context menu to delete files or clipboard entries |
-| <kbd>⌘</kbd><kbd>K</kbd> | Clear the search field and keep typing |
-| <kbd>Tab</kbd> / <kbd>⇧Tab</kbd> | Cycle scopes or cycle file types after entering the file filters |
-| <kbd>⌥</kbd><kbd>↓</kbd> / <kbd>⌥</kbd><kbd>↑</kbd> | Enter file types / return to scopes. Esc also returns. |
-| <kbd>⌘</kbd><kbd>/</kbd> | Syntax reference |
+| | Oil Spotlight | Oil Find |
+| --- | --- | --- |
+| Project | Independent launcher fork with its own version history | Original project and source of upstream file-search improvements |
+| Search workflow | ⌘Space by default, with search scopes, clipboard history, and native capture tools | ⇧⌘F by default in the upstream GitHub edition |
+| Downloads and updates | This fork's GitHub Releases | The upstream repository and Oil Find's official website |
+| Editions | One free, open-source edition | A free edition and the paid Oil Find Pro add-on |
 
-You can also drag results into other apps. Right-click a folder and choose **Search in This Folder** to search inside it.
-
-Turn on **Save Recent Searches** in Settings → Search to reuse up to 10 queries. The clock button in the search field opens the list and lets you clear it.
-
-## Oil Find Pro
-
-The Pro features, downloads and licensing described here refer to [upstream releases](https://github.com/oil-oil/oil-find/releases). The public oil-spotlight releases use this fork's own update channel.
-
-The public app code is licensed under MIT. Oil Find Pro is a separate closed-source paid add-on: $9.99 once (¥49 in mainland China), with a 7-day free trial. The free version stays free and open source; Pro and Free use the same download.
-
-| | Free | Pro |
-| --- | :---: | :---: |
-| Search by file name: pinyin, wildcards, regex, filters by kind, size and date | ✓ | ✓ |
-| Live updates, Quick Look, drag and drop, full keyboard control | ✓ | ✓ |
-| Excluded folders and file types, in-app updates | ✓ | ✓ |
-| External drives: indexed and searchable while plugged in | ✓ | ✓ |
-| External drives stay searchable after unplugging | | ✓ |
-| Image content: text and objects in screenshots and photos | | ✓ |
-| Document content: PDF, Word, PowerPoint, Excel, Pages, Markdown and more | | ✓ |
-| Source code | Open source, MIT | Closed source |
-| Price | Free | $9.99 once (¥49 in mainland China) |
-
-Pro and the free version are the same download:
-
-- After downloading from Releases or the website, every free feature works right away and never expires, with no activation.
-- To use Pro, open the Oil Find Pro section in Settings and click Start 7-Day Free Trial, or enter a license key. When a trial ends, only Pro features turn off.
-- Building from source gives you the free version, without Pro.
-- Images and documents are processed on your Mac and never uploaded.
-
-Buy it or read more at [find.oiloil.org/en/pro](https://find.oiloil.org/en/pro).
-
-## Install
-
-1. Download the ZIP from [oil-spotlight Releases](https://github.com/Sigurd-git/oil-Spotlight/releases) and move `oil-spotlight.app` to Applications. You can also build and install from source below.
-2. When migrating from the old fork, quit it and replace the old `Oil Find.app`. The source installer detects the old fork and preserves its settings and encrypted histories. macOS may ask for permission again when the signing identity changes.
-3. Press ⌘Space to search. Check for updates from the menu bar or Settings. Automatic checks are on by default.
-
-See [versioning and releases](docs/RELEASING.md) for the release and upstream sync process. Source users can uninstall with `scripts/uninstall.sh`.
-
-## Build from source
-
-The app runs on macOS 14 or later. Source builds require Xcode with macOS SDK 15.4 or later; CI uses Xcode 16.4 (macOS 15.5 SDK). The project retains Swift 5 language mode and a macOS 14 deployment target.
-
-```sh
-git clone --branch codex/spotlight-launcher https://github.com/Sigurd-git/oil-Spotlight.git
-cd oil-Spotlight
-swift test
-scripts/build-app.sh   # builds build/oil-spotlight.app
-scripts/install.sh     # builds and installs into Applications
-```
-
-Set `OILFIND_BUILD_SYSTEM` to select a SwiftPM backend. With recent Command Line Tools, if the default backend writes an SDK marker that fails release verification, use `OILFIND_BUILD_SYSTEM=native scripts/build-app.sh`. The same option applies to the install and clipboard-upgrade scripts. The complete XCTest suite still needs the test frameworks supplied by Xcode.
-
-Without a stable signing identity, source builds are ad-hoc signed. Rebuilding may require granting Full Disk Access and access to an existing clipboard key again. If Clipboard Settings shows a storage error, click “Authorize History Storage” and complete the macOS Keychain prompt manually. Failed authorization preserves the original encrypted history; new entries remain in memory.
-
-Before submitting a PR, run `scripts/verify-release-app.sh "build/oil-spotlight.app"` to check the release bundle. `scripts/verify-clipboard-upgrade.sh` uses an isolated keychain and a temporary stable signing identity to verify real encrypted history across shutdown and upgrades, without accessing the user's history. `scripts/compare-engine-performance.py` compares release file engines; see the [validation record](./docs/SPOTLIGHT_VALIDATION.md) for usage and measurement limits.
+**Oil Find Pro** is an upstream product. It adds on-device search inside images and documents, including PDFs and Office files, and keeps external-drive indexes searchable after unplugging. The upstream project publishes pricing, licensing, and downloads on its website. [Oil Find official website](https://find.oiloil.org/en) · [Upstream repository](https://github.com/oil-oil/oil-find) · [Oil Find Pro](https://find.oiloil.org/en/pro)
 
 ## Privacy
 
-- The file-search engine reads file names, sizes and modification dates only, never file contents; its index stays on your Mac in `~/Library/Application Support/Oil Find/`. Pro image and document processing also stays on your Mac.
-- Recent Searches is off by default. When enabled, up to 10 queries are saved in plain text in local app preferences. Clipboard-scope searches and searches submitted on a clipboard result are excluded. Turning the setting off clears the list.
-- Clipboard history is off by default. When enabled, it saves eligible text, links, supported clipboard images and local file/folder path references, encrypted locally and protected with Keychain. Images retain their original encoded bytes and are not OCR-processed or sent over the network; Finder image-file copies remain path references. File references store paths without reading contents or backing up files. You can pause, clear or exclude source apps; upgrades preserve your enabled state and preferences.
-- The source app is estimated from the frontmost app at copy time, so not every sensitive item can be identified. If the key is unavailable or history is damaged, the original file is preserved, an error is shown and new entries stay in memory.
-- Web search defaults to DuckDuckGo, with Google and Bing as options. A normal query can offer a web-search result, or use `web:` to request one explicitly. The search engine opens only when you execute that result; typing does not send queries.
-- Currency Conversion can be turned off in Search settings. A complete currency expression asynchronously requests a fixed list of public ECB rates through Frankfurter, without amounts, full queries, clipboard data, or file contents. Its cache stores only public rates, source dates, and retrieval time; results show the reference date and cache status.
-- oil-spotlight checks this repository’s GitHub Releases and downloads the signed installer when you choose to update. Pro periodically verifies its license online, sending only the license key, device identifier and device name.
+- File search indexes file names and metadata on your Mac. The AI conversation index reads locally saved titles and messages from enabled sources and stays on your Mac.
+- Clipboard history is off by default. When enabled, it is encrypted locally with a Keychain-protected key. Editable screenshot history is encrypted separately and retains originals before redaction. Exported images contain the finished pixels.
+- Web searches open in your browser after you submit a result. Currency lookups request public reference rates from Frankfurter and keep your amounts and full query on your Mac.
+- Recent searches are optional and stored in local preferences.
 
-## Current limits
+## Build from source
 
-- Apple silicon and macOS 14 or later only.
-- Free file search matches names only. External drives are searchable while connected; searching them after unplugging, plus image or document content search, is part of upstream Oil Find Pro. Network volumes are not supported yet.
-- Clipboard history is an optional, separate feature; file entries store path references. Moved or deleted files cannot be recovered. If a path check fails for the group, the current clipboard is preserved and you are asked to copy the files again.
+Use Xcode with the macOS 15.4 SDK or newer. The app is built in Swift 5 language mode and targets macOS 14.
 
-## Project layout
+```sh
+git clone https://github.com/Sigurd-git/oil-Spotlight.git
+cd oil-Spotlight
+swift test
+scripts/build-app.sh
+```
 
-| Folder | Contents |
-| --- | --- |
-| `Sources/COilFind` | C: batched directory reads, name comparison, search scoring |
-| `Sources/OilFindCore` | Scanning, indexing, file queries, live updates, persistence and app updates |
-| `Sources/OilFindApp` | AppKit app library, search panel, cross-source coordinator, clipboard and system integration |
-| `Sources/OilFind` | Executable app assembly entry point |
-| `Sources/oilfind-cli` | Command-line tool for benchmarks and troubleshooting |
-| `site` | The website, [find.oiloil.org](https://find.oiloil.org/en) |
+The build produces `build/Oil Spotlight.app`. Run `scripts/install.sh` to build and install into Applications. The installer recognizes prior builds of this fork and preserves their preferences and encrypted histories. macOS may ask for permissions again when the signing identity changes.
 
-See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the index design and [AGENTS.md](./AGENTS.md) for development conventions.
+For package and signing details, see the [release guide](./docs/RELEASING.md). For implementation details and development conventions, see the [architecture notes](./docs/ARCHITECTURE.md) and [AGENTS.md](./AGENTS.md).
 
-## Contributing
+## Contributing and license
 
-Issues and pull requests that improve file search and unified search are welcome in this fork. Upstream focuses on file search; Pro features for searching files on unplugged external drives and searching image or document contents are maintained privately, and upstream does not accept pull requests implementing those features.
-
-See [docs/SPOTLIGHT_VALIDATION.md](./docs/SPOTLIGHT_VALIDATION.md) for this extension's automated, performance and hardware validation scope.
-
-## License
-
-The code in this repository is licensed under [MIT](./LICENSE). The Pro module isn't in this repository and isn't open source; the upstream commercial builds include it.
+Report Oil Spotlight issues and propose changes in the [fork's repository](https://github.com/Sigurd-git/oil-Spotlight/issues). The public code is licensed under [MIT](./LICENSE).

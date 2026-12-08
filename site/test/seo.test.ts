@@ -85,14 +85,17 @@ describe.each(['zh', 'en'] as const)('rendered structured data (%s)', lang => {
     return { html, schema: JSON.parse(matches[0][1]) };
   }
   it('marks up the fork app and its GitHub release page', () => {
-    const { schema } = render('home');
+    const { html, schema } = render('home');
     expect(schema['@context']).toBe('https://schema.org');
     const app = schema['@graph'].find((entity: { '@type': string }) => entity['@type'] === 'SoftwareApplication');
-    expect(app).toMatchObject({ name: 'oil-spotlight', operatingSystem: 'macOS 14+', applicationCategory: 'UtilitiesApplication',
+    expect(app).toMatchObject({ name: 'Oil Spotlight', operatingSystem: 'macOS 14+', applicationCategory: 'UtilitiesApplication',
+      url: 'https://github.com/Sigurd-git/oil-Spotlight',
       downloadUrl: 'https://github.com/Sigurd-git/oil-Spotlight/releases', image: siteURL + '/assets/icon.png' });
     expect(app.offers).toMatchObject([
       { '@type': 'Offer', price: 0, priceCurrency: lang === 'zh' ? 'CNY' : 'USD' },
     ]);
+    expect(html).toContain(`href="https://find.oiloil.org${pagePath(lang, 'pro')}"`);
+    expect(html).not.toContain('href="/api/checkout');
   });
   it('renders the two verbatim footer questions first and uses all visible answers in the home FAQ', () => {
     expect(footerQuestions(lang).slice(0, 2)).toEqual(specification.faq[lang]);

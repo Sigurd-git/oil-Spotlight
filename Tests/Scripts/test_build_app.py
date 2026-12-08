@@ -81,7 +81,7 @@ elif name == "prepare-key-service.sh":
     if failure == "key-service": sys.exit(1)
     print(root / "binary/key-service.xpc")
 elif name == "mv":
-    if Path(args[0]).name == "oil-spotlight.app" and Path(args[1]).name != "previous.app" and failure == "promote":
+    if Path(args[0]).name == "Oil Spotlight.app" and Path(args[1]).name != "previous.app" and failure == "promote":
         sys.exit(1)
     shutil.move(args[0], args[1])
     if Path(args[1]).name == "previous.app" and failure == "interrupt":
@@ -108,7 +108,7 @@ sys.exit(1 if os.environ.get("OILFIND_TEST_FAIL") == "debug-launch" else 0)
 ''')
 
     def app_path(self, debug=False):
-        return self.root / ("build/debug/oil-spotlight.app" if debug else "build/oil-spotlight.app")
+        return self.root / ("build/debug/Oil Spotlight.app" if debug else "build/Oil Spotlight.app")
 
     def seed_old_app(self, debug=False):
         app = self.app_path(debug)
@@ -327,6 +327,10 @@ sys.exit(1 if os.environ.get("OILFIND_TEST_FAIL") == "debug-launch" else 0)
         self.assertEqual(result.stdout.strip(), str(app))
         self.assertFalse((app / "stale-resource").exists())
         self.assertEqual((app / "Contents/MacOS/OilFind").read_text(), "new executable")
+        info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+        self.assertEqual(info["CFBundleName"], "Oil Spotlight")
+        self.assertEqual(info["CFBundleDisplayName"], "Oil Spotlight")
+        self.assertEqual(info["CFBundleIdentifier"], "com.oiloil.find")
         calls = self.calls()
         self.assertIn(["swift", "build", "-c", "release"], calls)
         self.assertTrue(any(call[:2] == ["strip", "-S"] for call in calls))
@@ -349,7 +353,8 @@ sys.exit(1 if os.environ.get("OILFIND_TEST_FAIL") == "debug-launch" else 0)
         self.assertFalse(any(call[0] == "strip" for call in calls))
         info = plistlib.loads((debug / "Contents/Info.plist").read_bytes())
         self.assertEqual(info["CFBundleIdentifier"], "com.oiloil.find.debug")
-        self.assertEqual(info["CFBundleName"], "oil-spotlight Debug")
+        self.assertEqual(info["CFBundleName"], "Oil Spotlight Debug")
+        self.assertEqual(info["CFBundleDisplayName"], "Oil Spotlight Debug")
         self.assertNotIn("CFBundleURLTypes", info)
         sign = next(call for call in calls if call[:2] == ["codesign", "--force"])
         self.assertEqual(sign[sign.index("--sign") + 1], "-")
@@ -560,13 +565,13 @@ sys.exit(1 if os.environ.get("OILFIND_TEST_FAIL") == "debug-launch" else 0)
         subprocess.run(["/usr/bin/ditto", "-c", "-k", "--sequesterRsrc", "--keepParent",
                         str(self.app_path()), str(archive)], check=True)
         subprocess.run(["/usr/bin/ditto", "-x", "-k", str(archive), str(extracted)], check=True)
-        for app in (self.app_path(), extracted / "oil-spotlight.app"):
+        for app in (self.app_path(), extracted / "Oil Spotlight.app"):
             result = subprocess.run(["/bin/bash", str(self.root / "scripts/verify-release-app.sh"), str(app)],
                                     capture_output=True, text=True, env=os.environ)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        (extracted / "oil-spotlight.app/Contents/MacOS/OilFind").write_bytes(b"tampered executable")
+        (extracted / "Oil Spotlight.app/Contents/MacOS/OilFind").write_bytes(b"tampered executable")
         result = subprocess.run(["/bin/bash", str(self.root / "scripts/verify-release-app.sh"),
-                                 str(extracted / "oil-spotlight.app")], capture_output=True, text=True, env=os.environ)
+                                 str(extracted / "Oil Spotlight.app")], capture_output=True, text=True, env=os.environ)
         self.assertNotEqual(result.returncode, 0)
 
 

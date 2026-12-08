@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { dict, GITHUB_URL, RELEASES_URL, type Language } from '@/content/dict';
+import { dict, GITHUB_URL, RELEASES_URL, UPSTREAM_WEBSITE, pagePath, type Language } from '@/content/dict';
 import { TopBar } from './TopBar';
 import { SearchPanel } from './SearchPanel';
 import { ScopeDemo } from './ScopeDemo';
@@ -26,6 +26,7 @@ export function Landing({ lang }: { lang: Language }) {
         </a>
         <p className={styles.reassurance}>{t.downloadNote}</p>
         <a className={styles.sourceLink} href={GITHUB_URL}>{t.openSource} ↗</a>
+        <p className={styles.reassurance}><a href={UPSTREAM_WEBSITE + pagePath(lang)}>{t.upstreamWebsite}</a></p>
       </div>
       <div className={styles.preview}><SearchPanel lang={lang} /></div>
     </section>

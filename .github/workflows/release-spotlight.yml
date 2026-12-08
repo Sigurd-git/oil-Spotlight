@@ -1,4 +1,4 @@
-name: Publish oil-spotlight
+name: Publish Oil Spotlight
 
 on:
   workflow_dispatch:

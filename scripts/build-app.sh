@@ -3,10 +3,11 @@ set -euo pipefail
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$PROJECT_DIR"
 CONFIGURATION=release
-APP_PATH="$PROJECT_DIR/build/oil-spotlight.app"
+APP_NAME='Oil Spotlight.app'
+APP_PATH="$PROJECT_DIR/build/$APP_NAME"
 case "${1:-}" in
     '') [[ $# -eq 0 ]] || exit 2 ;;
-    --debug) [[ $# -eq 1 ]] || exit 2; CONFIGURATION=debug; APP_PATH="$PROJECT_DIR/build/debug/oil-spotlight.app" ;;
+    --debug) [[ $# -eq 1 ]] || exit 2; CONFIGURATION=debug; APP_PATH="$PROJECT_DIR/build/debug/$APP_NAME" ;;
     *) printf '%s\n' 'Usage: scripts/build-app.sh [--debug]' >&2; exit 2 ;;
 esac
 BUILD_COMMAND=(swift build -c "$CONFIGURATION")
@@ -47,7 +48,7 @@ BINARY_DIR="$("${BUILD_COMMAND[@]}" --show-bin-path)"
 APP_PARENT="$(dirname "$APP_PATH")"
 mkdir -p "$APP_PARENT"
 STAGE_DIR="$(mktemp -d "$APP_PARENT/.oilfind-stage.XXXXXX")"
-STAGED_APP="$STAGE_DIR/oil-spotlight.app"
+STAGED_APP="$STAGE_DIR/$APP_NAME"
 PREVIOUS_APP="$STAGE_DIR/previous.app"
 cleanup() {
     local status=$?
@@ -80,8 +81,8 @@ path = sys.argv[1]
 with open(path, 'rb') as source:
     info = plistlib.load(source)
 info['CFBundleIdentifier'] += '.debug'
-info['CFBundleName'] = 'oil-spotlight Debug'
-info['CFBundleDisplayName'] = 'oil-spotlight Debug'
+info['CFBundleName'] += ' Debug'
+info['CFBundleDisplayName'] += ' Debug'
 info.pop('CFBundleURLTypes', None)
 with open(path, 'wb') as target:
     plistlib.dump(info, target)
