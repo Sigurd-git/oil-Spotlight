@@ -40,6 +40,7 @@ class BuildAppTests(unittest.TestCase):
             if key.startswith("OILFIND_TEST_") or key in (
                 "OILFIND_SIGN_IDENTITY", "OILFIND_BUILD_SYSTEM",
                 "OILFIND_LOCAL_SIGNING_CONFIG", "OILFIND_REQUIRE_STABLE_SIGNING",
+                "OIL_SPOTLIGHT_RELEASE_CERTIFICATE", "OIL_SPOTLIGHT_RELEASE_KEYCHAIN",
             ):
                 self.environment.pop(key)
         self.environment.update(
@@ -443,6 +444,24 @@ sys.exit(1 if os.environ.get("OILFIND_TEST_FAIL") == "debug-launch" else 0)
                 self.assertEqual(sign[sign.index("--identifier") + 1], "com.oiloil.find")
                 self.assertEqual("--timestamp" in sign, hardened)
                 self.assertEqual("--options" in sign, hardened)
+                self.assert_no_stage()
+
+    def test_spotlight_release_signs_with_or_without_an_explicit_keychain(self):
+        requirement = f'identifier "com.oiloil.find" and certificate leaf = H"{LOCAL_CERTIFICATE_SHA1}"'
+        for keychain in ("", str(self.local_keychain)):
+            with self.subTest(keychain=keychain):
+                self.log.unlink(missing_ok=True)
+                result = self.run_script(OIL_SPOTLIGHT_RELEASE_CERTIFICATE=LOCAL_CERTIFICATE_SHA1,
+                                         OIL_SPOTLIGHT_RELEASE_KEYCHAIN=keychain)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                arguments = ["codesign", "--force", "--sign", LOCAL_CERTIFICATE_SHA1,
+                             "--identifier", "com.oiloil.find", "--timestamp=none",
+                             "--requirements", "=designated => " + requirement]
+                if keychain:
+                    arguments.extend(["--keychain", keychain])
+                sign = next(call for call in self.calls() if call[:2] == ["codesign", "--force"])
+                self.assertEqual(sign[:-1], arguments)
+                self.assertTrue(self.app_path().is_dir())
                 self.assert_no_stage()
 
     def test_selected_build_system_is_used_for_build_and_binary_discovery(self):
