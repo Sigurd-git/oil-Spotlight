@@ -9,6 +9,13 @@ export const changelogTitle = { zh: '更新日志', en: 'Changelog' };
 // The single source for the website and the packaged update manifest.
 export const releases: Release[] = [
   {
+    version: '1.8.6', date: '2026-12-09',
+    notes: {
+      zh: ['Codex 对话历史的增量刷新改用索引查询。没有新内容或只有少量更新时，刷新更快；首次导入和旧版 Codex 数据库仍按原方式读取。'],
+      en: ['Incremental refreshes of Codex conversation history now use an indexed query, so refreshes with no or few new messages finish faster. First imports and older Codex databases are still read the original way.'],
+    },
+  },
+  {
     version: '1.8.5', date: '2026-12-08',
     notes: {
       zh: ['升级后如果钥匙串拒绝读取原密钥，可以在「设置 → 截图」点按「授权保存历史」，恢复对截图历史和素材的访问。',
