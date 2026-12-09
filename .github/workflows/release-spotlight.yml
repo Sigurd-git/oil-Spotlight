@@ -192,6 +192,22 @@ jobs:
             printf '::error::%s\n' "${diagnostics//$'\n'/%0A}"
             exit 1
           fi
+      - name: Verify old Keychain partitions preserve encrypted history
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/release-history-test.log"
+          if ! OILFIND_FREE=1 scripts/verify-clipboard-upgrade.sh --release-partition 2>&1 | tee "$log"; then
+            evidence="$(sed -n 's/^Evidence: //p' "$log" | tail -1)"
+            diagnostics="$(tail -35 "$log")"
+            if [[ -n "$evidence" && -f "$evidence/results.log" ]]; then
+              diagnostics+=$'\n'
+              diagnostics+="$(tail -30 "$evidence/results.log")"
+            fi
+            diagnostics="${diagnostics//%/%25}"
+            printf '::error::%s\n' "${diagnostics//$'\n'/%0A}"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: oil-spotlight-release

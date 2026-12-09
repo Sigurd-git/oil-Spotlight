@@ -9,6 +9,15 @@ export const changelogTitle = { zh: '更新日志', en: 'Changelog' };
 // The single source for the website and the packaged update manifest.
 export const releases: Release[] = [
   {
+    version: '1.8.5', date: '2026-12-08',
+    notes: {
+      zh: ['升级后如果钥匙串拒绝读取原密钥，可以在「设置 → 截图」点按「授权保存历史」，恢复对截图历史和素材的访问。',
+        '密钥不可用或存档无法验证时，应用会保留原有密文。截图仍可复制和导出。'],
+      en: ['If Keychain denies access to your existing key after an update, use Authorize History Storage in Settings → Screenshots to restore access to screenshot history and saved materials.',
+        'If the key or archive cannot be read, Oil Spotlight preserves the encrypted data. You can still copy and export screenshots.'],
+    },
+  },
+  {
     version: '1.8.4', date: '2026-12-08',
     notes: {
       zh: ['中文 macOS 上可用英文原名搜索系统应用和系统设置。例如输入 display，可以找到「显示器」。默认的「全部」范围会把直接命中的设置排在文件之前。',
