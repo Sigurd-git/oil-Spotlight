@@ -1,11 +1,23 @@
 #!/bin/bash
 # Real cross-process Keychain/AES validation with a disposable self-signed identity.
-# No SwiftPM build, login keychain writes, search-list/default/trust changes, or ACL edits.
+# No SwiftPM build, login keychain writes, or search-list/default/trust changes.
 set -euo pipefail
 umask 077
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 [[ $(uname -s) == Darwin ]] || { echo 'FAIL requires macOS'; exit 1; }
+partition_mode=''
+case "${1:-}" in
+    '') [[ $# == 0 ]] || exit 2 ;;
+    --release-partition) partition_mode=denied ;;
+    --release-partition-allow) partition_mode=authorize ;;
+    --release-partition-cancel) partition_mode=cancel ;;
+    *) echo 'Usage: scripts/verify-clipboard-upgrade.sh [--release-partition|--release-partition-allow|--release-partition-cancel]'; exit 2 ;;
+esac
+[[ $# -le 1 ]] || exit 2
+if [[ "$partition_mode" == authorize || "$partition_mode" == cancel ]]; then
+    [[ -t 0 && -t 1 ]] || { echo 'FAIL an interactive macOS desktop terminal is required'; exit 2; }
+fi
 architecture=$(uname -m)
 case "$architecture" in arm64|x86_64) ;; *) echo 'FAIL unsupported macOS architecture'; exit 1 ;; esac
 build_command=(swift build --package-path "$repo")
@@ -44,6 +56,7 @@ keychain="$temporary/isolated.keychain"
 admin="$temporary/keychain-admin"
 probe="$repo/Tests/Integration/ClipboardUpgradeProbe.swift"
 identifier='test.oilfind.clipboard-upgrade.stable'
+if [[ -n "$partition_mode" ]]; then identifier='com.oiloil.find'; fi
 finished=0
 
 snapshot() {
@@ -79,7 +92,7 @@ cleanup() {
     # Private signing material is removed even if Keychain deletion failed.
     rm -f "$temporary"/*.pem "$temporary"/*.p12 "$temporary"/password
     if [[ ! -f "$keychain" && ! -f "${keychain}-db" ]]; then rm -rf "$temporary"; fi
-    if [[ $status == 0 && $finished == 1 ]]; then echo 'PASS disposable-self-signed-upgrade (not original-author certificate)'; fi
+    if [[ $status == 0 && $finished == 1 ]]; then echo 'PASS disposable-self-signed-upgrade'; fi
     echo "Evidence: $evidence"
     exit "$status"
 }
@@ -88,12 +101,12 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# Bound each process. Security operations disable interaction inside the helper;
-# timeouts fail without any attempt to approve or operate a security dialog.
+# Bound each process. Only the explicit desktop phase allows a system dialog.
+operation_timeout=45
 bounded() {
     local pid timer status=0
     "$@" >> "$evidence/results.log" 2>&1 & pid=$!
-    ( sleep 45; kill -TERM "$pid" 2>/dev/null || true ) & timer=$!
+    ( sleep "$operation_timeout"; kill -TERM "$pid" 2>/dev/null || true ) & timer=$!
     wait "$pid" || status=$?
     kill "$timer" 2>/dev/null || true
     wait "$timer" 2>/dev/null || true
@@ -106,24 +119,39 @@ bounded() {
 echo "Compiling standalone probes: -O, Swift 5, $architecture macOS 14; existing modules read only"
 compile=(-O -swift-version 5 -target "$architecture-apple-macosx14.0" -module-cache-path "$temporary/module-cache")
 bounded /usr/bin/xcrun swiftc "${compile[@]}" -parse-as-library -D KEYCHAIN_ADMIN "$probe" -o "$admin"
-# Freeze all production storage sources for a coherent pair of builds.
-for source in ClipboardHistory ClipboardImage ClipboardKeyAccess ClipboardKeyServiceClient CaptureDocument CaptureStorage; do
+storage_sources=(ClipboardHistory ClipboardImage ClipboardKeyAccess ClipboardKeyServiceClient CaptureDocument CaptureStorage)
+baseline=b5570985601306f90c61b5a6b006e6954765a9fa # spotlight-v1.8.4
+if [[ -n "$partition_mode" ]]; then
+    mkdir "$temporary/baseline"
+    if ! git -C "$repo" cat-file -e "$baseline^{commit}"; then
+        echo 'FAIL the spotlight-v1.8.4 baseline is absent; fetch that tag before running the probe'
+        exit 1
+    fi
+fi
+# Freeze both revisions of the production storage sources before compiling.
+for source in "${storage_sources[@]}"; do
     cp "$repo/Sources/OilFindApp/$source.swift" "$temporary/$source.swift"
+    if [[ -n "$partition_mode" ]]; then
+        git -C "$repo" show "$baseline:Sources/OilFindApp/$source.swift" > "$temporary/baseline/$source.swift"
+    fi
 done
 shasum -a 256 "$temporary/ClipboardHistory.swift" "$temporary/ClipboardImage.swift" "$temporary/ClipboardKeyAccess.swift" \
     "$temporary/ClipboardKeyServiceClient.swift" "$temporary/CaptureDocument.swift" \
     "$temporary/CaptureStorage.swift" > "$evidence/production.sha256"
 for version in v1 v2; do
     flags=(-D UPGRADE_V2)
-    if [[ $version == v1 ]]; then flags=(-D UPGRADE_V1); fi
+    source_root="$temporary"
+    if [[ $version == v1 ]]; then
+        flags=(-D UPGRADE_V1)
+        if [[ -n "$partition_mode" ]]; then source_root="$temporary/baseline"; fi
+    fi
+    sources=()
+    for source in "${storage_sources[@]}"; do sources+=("$source_root/$source.swift"); done
     bounded /usr/bin/xcrun swiftc "${compile[@]}" -parse-as-library "${flags[@]}" \
         -I "$modules" -Xcc "-fmodule-map-file=$module_map" \
-        "$temporary/ClipboardKeyAccess.swift" \
-        "$temporary/ClipboardKeyServiceClient.swift" \
-        "$temporary/ClipboardImage.swift" "$temporary/ClipboardHistory.swift" \
-        "$temporary/CaptureDocument.swift" "$temporary/CaptureStorage.swift" "$probe" -o "$temporary/$version"
+        "${sources[@]}" "$probe" -o "$temporary/$version"
 done
-openssl rand -hex 32 > "$temporary/password"
+printf '%s' "$(openssl rand -hex 32)" > "$temporary/password"
 bounded "$admin" create "$keychain" "$temporary/password"
 snapshot "$evidence/global-created.txt"
 cmp -s "$evidence/global-before.txt" "$evidence/global-created.txt" || { echo 'FAIL keychain creation changed global settings'; exit 1; }
@@ -143,23 +171,85 @@ bounded /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
     -config "$temporary/certificate.cnf" -keyout "$temporary/private.pem" -out "$temporary/certificate.pem"
 bounded /usr/bin/openssl pkcs12 -export -inkey "$temporary/private.pem" -in "$temporary/certificate.pem" \
     -out "$temporary/identity.p12" -passout "file:$temporary/password"
-bounded "$admin" import-sign "$keychain" "$temporary/identity.p12" "$temporary/v1" "$temporary/v2" "$identifier" "$temporary/password"
-rm -f "$temporary/private.pem" "$temporary/certificate.pem" "$temporary/identity.p12" "$temporary/password"
+signing_inputs=("$temporary/v1" "$temporary/v2")
+if [[ -n "$partition_mode" ]]; then
+    signing_inputs=("$temporary/v1.app" "$temporary/v2.app")
+    for version in v1 v2; do
+        bundle="$temporary/$version.app"
+        mkdir -p "$bundle/Contents/MacOS"
+        mv "$temporary/$version" "$bundle/Contents/MacOS/OilFind"
+        cat > "$bundle/Contents/Info.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>OilFind</string>
+<key>CFBundleIdentifier</key><string>com.oiloil.find</string>
+<key>CFBundleName</key><string>Oil Spotlight Upgrade Test</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>OilFindUpdateChannel</key><string>spotlight-fork</string>
+</dict></plist>
+EOF
+    done
+fi
+bounded "$admin" import-sign "$keychain" "$temporary/identity.p12" "${signing_inputs[@]}" "$identifier" "$temporary/password"
+rm -f "$temporary/private.pem" "$temporary/certificate.pem" "$temporary/identity.p12"
 for version in v1 v2; do
-    bounded /usr/bin/codesign --verify --strict "$temporary/$version"
-    /usr/bin/codesign -d -r- "$temporary/$version" > "$evidence/$version.requirement" 2>&1
+    path="$temporary/$version"
+    executable="$path"
+    if [[ -n "$partition_mode" ]]; then path="$path.app"; executable="$path/Contents/MacOS/OilFind"; fi
+    bounded /usr/bin/codesign --verify --strict "$path"
+    /usr/bin/codesign -d -r- "$path" > "$evidence/$version.requirement" 2>&1
     sed -n '/^designated => /p' "$evidence/$version.requirement" > "$evidence/$version.dr"
     [[ -s "$evidence/$version.dr" ]] || { echo 'FAIL absent designated requirement'; exit 1; }
-    shasum -a 256 "$temporary/$version" | awk '{print $1}' > "$evidence/$version.digest"
-    bounded /usr/bin/codesign -d "--extract-certificates=$temporary/$version-certificate" "$temporary/$version"
+    shasum -a 256 "$executable" | awk '{print $1}' > "$evidence/$version.digest"
+    /usr/bin/codesign -dvvv "$path" 2>&1 | sed -n 's/^CDHash=//p' > "$evidence/$version.cdhash"
+    [[ $(cat "$evidence/$version.cdhash") =~ ^[[:xdigit:]]{40}$ ]] || { echo 'FAIL missing CDHash'; exit 1; }
+    bounded /usr/bin/codesign -d "--extract-certificates=$temporary/$version-certificate" "$path"
 done
 cmp -s "$evidence/v1.dr" "$evidence/v2.dr" || { echo 'FAIL designated requirements differ'; exit 1; }
 cmp -s "$temporary/v1-certificate0" "$temporary/v2-certificate0" || { echo 'FAIL signing certificates differ'; exit 1; }
 if cmp -s "$evidence/v1.digest" "$evidence/v2.digest"; then echo 'FAIL version binary digests identical'; exit 1; fi
 echo "PASS same-certificate same-identifier same-designated-requirement sha256=$(shasum -a 256 "$evidence/v1.dr" | awk '{print $1}')"
 echo "PASS distinct-binaries v1=$(cat "$evidence/v1.digest") v2=$(cat "$evidence/v2.digest")"
+if cmp -s "$evidence/v1.cdhash" "$evidence/v2.cdhash"; then echo 'FAIL code directories have identical CDHashes'; exit 1; fi
+echo "PASS distinct-CDHashes v1=$(cat "$evidence/v1.cdhash") v2=$(cat "$evidence/v2.cdhash")"
 
 mkdir "$evidence/history"
+if [[ -n "$partition_mode" ]]; then
+    # Restrict only the single synthetic item in the explicitly named disposable
+    # keychain. Use the same installed bundle path for both signed processes.
+    app="$temporary/Oil Spotlight.app"
+    binary="$app/Contents/MacOS/OilFind"
+    mv "$temporary/v1.app" "$app"
+    bounded "$binary" partition-seed "$evidence/history" "$keychain"
+    bounded /usr/bin/security set-generic-password-partition-list -s com.oiloil.find.clipboard-history -a aes-gcm-v1 \
+        -S "cdhash:$(cat "$evidence/v1.cdhash")" -k "$(cat "$temporary/password")" "$keychain"
+    rm -f "$temporary/password"
+    bounded "$binary" partition-read-old "$evidence/history" "$keychain"
+    find "$evidence/history" -type f -name '*.encrypted' -exec shasum -a 256 '{}' + | LC_ALL=C sort > "$evidence/before.sha256"
+    [[ $(wc -l < "$evidence/before.sha256") -eq 7 ]] || { echo 'FAIL missing synthetic ciphertext'; exit 1; }
+    mv "$app" "$temporary/v1.app"
+    mv "$temporary/v2.app" "$app"
+    bounded "$binary" partition-denied "$evidence/history" "$keychain"
+    if [[ "$partition_mode" != denied ]]; then
+        if [[ "$partition_mode" == authorize ]]; then echo 'When Keychain prompts, choose Always Allow for the synthetic item.'
+        else echo 'When Keychain prompts, cancel or deny access to the synthetic item.'; fi
+        operation_timeout=130
+        bounded "$binary" "partition-$partition_mode" "$evidence/history" "$keychain"
+        operation_timeout=45
+    fi
+    find "$evidence/history" -type f -name '*.encrypted' -exec shasum -a 256 '{}' + | LC_ALL=C sort > "$evidence/after.sha256"
+    cmp -s "$evidence/before.sha256" "$evidence/after.sha256" || { echo 'FAIL original ciphertext changed'; exit 1; }
+    echo 'PASS screenshot, material and clipboard ciphertext unchanged during authorization and denial checks'
+    if [[ "$partition_mode" == authorize ]]; then
+        bounded "$binary" partition-write-new "$evidence/history" "$keychain"
+        bounded "$binary" partition-read-new "$evidence/history" "$keychain"
+    elif [[ "$partition_mode" == cancel ]]; then
+        bounded "$binary" partition-denied "$evidence/history" "$keychain"
+    fi
+    awk '/^(PASS|FAIL) /' "$evidence/results.log"
+    finished=1; exit 0
+fi
+rm -f "$temporary/password"
 bounded "$temporary/v1" createlegacy "$evidence/history" "$keychain"
 bounded "$temporary/v2" upgrade "$evidence/history" "$keychain"
 bounded "$temporary/v2" restore "$evidence/history" "$keychain"

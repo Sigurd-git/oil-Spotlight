@@ -254,22 +254,22 @@ protocol ClipboardKeyProviding {
 }
 
 struct ClipboardKeychain: ClipboardKeyProviding {
-    var service = "com.oiloil.find.clipboard-history"
-    var account = "aes-gcm-v1"
+    var service = ClipboardKeyService.service
+    var account = ClipboardKeyService.account
     var allowsInteraction = false
     // Tests may use an isolated keychain without changing the user's search list.
     var keychain: SecKeychain?
     func key(createIfMissing: Bool) throws -> SymmetricKey {
+        let usesSharedKey = keychain == nil && service == ClipboardKeyService.service && account == ClipboardKeyService.account
+        let mayCreate = createIfMissing && (!usesSharedKey || !ClipboardArchiveFile.hasSharedCiphertext(at: ClipboardArchiveFile.defaultURL))
         do {
             let bytes: Data
-            if keychain == nil, service == ClipboardKeyService.service,
-               account == ClipboardKeyService.account,
-               Bundle.main.object(forInfoDictionaryKey: "OilFindUsesKeyService") as? Bool == true {
-                bytes = try ClipboardKeyServiceClient.bytes(createIfMissing: createIfMissing,
+            if usesSharedKey, Bundle.main.object(forInfoDictionaryKey: "OilFindUsesKeyService") as? Bool == true {
+                bytes = try ClipboardKeyServiceClient.bytes(createIfMissing: mayCreate,
                                                             allowsInteraction: allowsInteraction)
             } else {
                 bytes = try ClipboardKeyAccess.bytes(service: service, account: account,
-                    allowsInteraction: allowsInteraction, keychain: keychain, createIfMissing: createIfMissing)
+                    allowsInteraction: allowsInteraction, keychain: keychain, createIfMissing: mayCreate)
             }
             return SymmetricKey(data: bytes)
         } catch ClipboardKeyAccessFailure.keyUnavailable {
@@ -294,6 +294,26 @@ struct ClipboardArchiveFile: ClipboardArchiveIO {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Oil Find", isDirectory: true)
             .appendingPathComponent("clipboard-history.encrypted")
+    }
+
+    static func hasSharedCiphertext(at clipboardURL: URL) -> Bool {
+        let files = FileManager.default
+        do {
+            _ = try files.attributesOfItem(atPath: clipboardURL.path)
+            return true
+        } catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
+            // The clipboard archive may not have been used yet.
+        } catch { return true }
+        let parent = clipboardURL.deletingLastPathComponent()
+        for name in [CaptureArchive.historyFolder, CaptureArchive.materialFolder] {
+            do {
+                let contents = try files.contentsOfDirectory(at: parent.appendingPathComponent(name), includingPropertiesForKeys: nil)
+                if contents.contains(where: { $0.pathExtension == "encrypted" }) { return true }
+            } catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
+                continue
+            } catch { return true }
+        }
+        return false
     }
 
     func read() throws -> Data? {

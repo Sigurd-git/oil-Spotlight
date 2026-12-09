@@ -8,8 +8,16 @@ import Carbon
 final class CaptureTests: XCTestCase {
     final class Keys: ClipboardKeyProviding {
         var available = true, creates: [Bool] = []
+        var failure: ClipboardFailure?
+        var onRead: (() -> Void)?
         let value = SymmetricKey(data: Data(repeating: 17, count: 32))
-        func key(createIfMissing: Bool) throws -> SymmetricKey { creates.append(createIfMissing); guard available else { throw ClipboardFailure.keyUnavailable }; return value }
+        func key(createIfMissing: Bool) throws -> SymmetricKey {
+            creates.append(createIfMissing)
+            if let failure { throw failure }
+            guard available else { throw ClipboardFailure.keyUnavailable }
+            onRead?()
+            return value
+        }
     }
     final class Backend: CaptureBackend {
         var hasPermission = true, permissionRequests = 0, stopped = 0
@@ -36,6 +44,12 @@ final class CaptureTests: XCTestCase {
     }
     private func archive(_ root: URL, keys: Keys, purpose: String = "history") -> CaptureArchive {
         CaptureArchive(directory: root, keys: keys, purpose: purpose, existingMasterArchive: { false })
+    }
+    private func drain(_ history: CaptureHistory) {
+        history.flush()
+        let published = expectation(description: "Capture storage updates published")
+        DispatchQueue.main.async { published.fulfill() }
+        wait(for: [published], timeout: 3)
     }
 
     func testRendererPreservesOrientationAndExactPixels() throws {
@@ -187,7 +201,9 @@ final class CaptureTests: XCTestCase {
         }
         archive.beforeIndexCommit = { throw CaptureFailure.storage }
         first.annotations.append(CaptureAnnotation(tool: .redact, rect: CGRect(x: 2, y: 3, width: 20, height: 20)))
-        XCTAssertThrowsError(try archive.save(first, retention: .init(), now: now))
+        XCTAssertThrowsError(try archive.save(first, retention: .init(), now: now)) {
+            XCTAssertEqual($0 as? CaptureFailure, .writeFailed)
+        }
         XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("index.encrypted")), oldIndex)
         XCTAssertTrue(try archive.document(entry).annotations.isEmpty)
         archive.beforeIndexCommit = nil; try archive.save(first, retention: .init(), now: now.addingTimeInterval(1))
@@ -206,7 +222,10 @@ final class CaptureTests: XCTestCase {
         XCTAssertEqual(archive.entries, previous)
         let index = root.appendingPathComponent("index.encrypted"); try Data("damaged".utf8).write(to: index)
         let reopened = self.archive(root, keys: keys)
-        XCTAssertThrowsError(try reopened.load()); XCTAssertThrowsError(try reopened.save(CaptureDocument(original: raster()), retention: .init(), now: now))
+        XCTAssertThrowsError(try reopened.load()) { XCTAssertEqual($0 as? CaptureFailure, .corruptArchive) }
+        XCTAssertThrowsError(try reopened.save(CaptureDocument(original: raster()), retention: .init(), now: now)) {
+            XCTAssertEqual($0 as? CaptureFailure, .corruptArchive)
+        }
         XCTAssertEqual(try Data(contentsOf: index), Data("damaged".utf8))
         let history = CaptureHistory(archive: reopened, materialArchive: self.archive(try temporary(), keys: keys, purpose: "materials")); history.enabled = false
         var called = false; history.save(CaptureDocument(original: try raster())) { success in called = true; XCTAssertTrue(success) }; XCTAssertTrue(called); XCTAssertEqual(history.pending, 0)
@@ -216,8 +235,93 @@ final class CaptureTests: XCTestCase {
         try archive.save(CaptureDocument(original: raster()), retention: .init(), now: Date())
         let before = try Data(contentsOf: root.appendingPathComponent("index.encrypted")); keys.available = false; keys.creates = []
         let reopened = self.archive(root, keys: keys)
-        XCTAssertThrowsError(try reopened.load()); XCTAssertEqual(keys.creates, [false])
+        XCTAssertThrowsError(try reopened.load()) { XCTAssertEqual($0 as? CaptureFailure, .keyUnavailable) }
+        XCTAssertEqual(keys.creates, [false])
         XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("index.encrypted")), before)
+    }
+    func testMissingSharedKeyCannotBeReplacedWhenAnyArchiveHasCiphertext() throws {
+        let root = try temporary()
+        let clipboard = root.appendingPathComponent("clipboard-history.encrypted")
+        XCTAssertFalse(ClipboardArchiveFile.hasSharedCiphertext(at: clipboard))
+        for folder in [CaptureArchive.historyFolder, CaptureArchive.materialFolder] {
+            let directory = root.appendingPathComponent(folder, isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+            let blob = directory.appendingPathComponent("orphan.encrypted")
+            try Data([1]).write(to: blob)
+            XCTAssertTrue(ClipboardArchiveFile.hasSharedCiphertext(at: clipboard), folder)
+            try FileManager.default.removeItem(at: blob)
+        }
+        XCTAssertFalse(ClipboardArchiveFile.hasSharedCiphertext(at: clipboard))
+        try Data([1]).write(to: clipboard)
+        XCTAssertTrue(ClipboardArchiveFile.hasSharedCiphertext(at: clipboard))
+    }
+    func testExplicitAuthorizationRestoresBothArchivesOnlyWhenSilentAccessReturns() throws {
+        let root = try temporary(), keys = Keys(), interactive = Keys()
+        let captureURL = root.appendingPathComponent("captures"), materialURL = root.appendingPathComponent("materials")
+        let clipboardIO = ClipboardArchiveFile(url: root.appendingPathComponent("clipboard.encrypted"))
+        let old = CaptureDocument(original: try raster())
+        let material = CaptureMaterial(title: "Synthetic label", annotations: [CaptureAnnotation(tool: .text, rect: CGRect(x: 1, y: 1, width: 15, height: 10), text: "Synthetic")], resources: [:])
+        let clip = ClipboardEntry(text: "Synthetic clipboard")
+        try archive(captureURL, keys: keys).save(old, retention: .init(), now: Date())
+        try archive(materialURL, keys: keys, purpose: "materials").save(material, now: Date())
+        try ClipboardEncryptedStorage(io: clipboardIO, keys: keys).save([clip])
+        let files = try [captureURL, materialURL].flatMap { try FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil) } + [clipboardIO.url]
+        let original = try files.map { try Data(contentsOf: $0) }
+
+        keys.creates = []; keys.failure = .keychainUnavailable
+        let history = CaptureHistory(archive: archive(captureURL, keys: keys),
+            materialArchive: archive(materialURL, keys: keys, purpose: "materials"), authorizationKeys: interactive)
+        history.load(); drain(history)
+        XCTAssertEqual(keys.creates, [false, false])
+        XCTAssertEqual(history.failure, .keychainUnavailable)
+        XCTAssertTrue(history.needsPersistenceAccess)
+        history.save(old) { XCTAssertFalse($0) }; drain(history)
+        history.retry(); drain(history)
+        XCTAssertTrue(interactive.creates.isEmpty)
+        XCTAssertEqual(history.failure, .keychainUnavailable)
+
+        interactive.failure = .keychainUnavailable
+        history.requestPersistenceAccess(); drain(history)
+        XCTAssertTrue(history.needsPersistenceAccess)
+        interactive.failure = nil // Simulate an Allow Once decision without a durable grant.
+        history.requestPersistenceAccess(); drain(history)
+        XCTAssertEqual(history.failure, .keychainUnavailable)
+        XCTAssertEqual(try files.map { try Data(contentsOf: $0) }, original)
+
+        interactive.onRead = { keys.failure = nil }
+        history.requestPersistenceAccess(); drain(history)
+        XCTAssertNil(history.failure)
+        XCTAssertFalse(history.requestingPersistenceAccess)
+        XCTAssertFalse(history.needsPersistenceAccess)
+        XCTAssertEqual(interactive.creates, [false, false, false])
+        XCTAssertTrue(keys.creates.allSatisfy { !$0 })
+        XCTAssertEqual(history.entries.map(\.id), [old.id])
+        XCTAssertEqual(history.materials.map(\.id), [material.id])
+        XCTAssertEqual(try files.map { try Data(contentsOf: $0) }, original)
+
+        let newer = CaptureDocument(original: try raster())
+        history.save(newer) { XCTAssertTrue($0) }; drain(history)
+        let restarted = archive(captureURL, keys: keys), restartedMaterials = archive(materialURL, keys: keys, purpose: "materials")
+        XCTAssertEqual(try restarted.load().map(\.id), [newer.id, old.id])
+        XCTAssertEqual(try restarted.document(restarted.entries[1]), old)
+        XCTAssertEqual(try restartedMaterials.material(try XCTUnwrap(restartedMaterials.load().first)), material)
+        XCTAssertEqual(try ClipboardEncryptedStorage(io: clipboardIO, keys: keys).load(), [clip])
+    }
+    func testAReadableIndexDoesNotClearADamagedDocumentFailure() throws {
+        let root = try temporary(), keys = Keys(), archive = archive(root, keys: keys)
+        let document = CaptureDocument(original: try raster())
+        try archive.save(document, retention: .init(), now: Date())
+        let entry = try XCTUnwrap(archive.entries.first)
+        let blob = root.appendingPathComponent(entry.blob.uuidString + ".encrypted")
+        let original = try Data(contentsOf: blob)
+        try Data([1]).write(to: blob)
+        XCTAssertThrowsError(try archive.document(entry)) { XCTAssertEqual($0 as? CaptureFailure, .corruptArchive) }
+        XCTAssertThrowsError(try archive.retryLoad()) { XCTAssertEqual($0 as? CaptureFailure, .corruptArchive) }
+        XCTAssertThrowsError(try archive.remove(nil)) { XCTAssertEqual($0 as? CaptureFailure, .corruptArchive) }
+        XCTAssertEqual(try Data(contentsOf: blob), Data([1]))
+        try original.write(to: blob)
+        try archive.retryLoad()
+        XCTAssertEqual(try archive.document(entry), document)
     }
     func testHistoryAndMaterialsUseDifferentDerivedKeys() throws {
         let root = try temporary(), keys = Keys(), archive = archive(root, keys: keys)

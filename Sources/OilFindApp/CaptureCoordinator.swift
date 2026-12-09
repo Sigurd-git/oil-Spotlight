@@ -50,6 +50,7 @@ final class CaptureCoordinator: NSObject {
     var preventsTermination: Bool { hasUnsavedEdits || history.pending > 0 || pendingSelectionExports > 0 }
     func prepareToQuit() -> Bool {
         if pendingSelectionExports > 0 { showErrorMessage(L10n.text("capture.history.pending")); return false }
+        if history.requestingPersistenceAccess { showErrorMessage(L10n.text("capture.history.waitingForKeychain")); return false }
         if history.pending > 0 { showError(CaptureFailure.storage); return false }
         guard hasUnsavedEdits else { return true }
         let token = generation

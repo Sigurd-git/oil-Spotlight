@@ -131,8 +131,8 @@ private let imageID = UUID(uuidString: "E15A5AD0-7777-4444-AAAA-000000000004")!
 private let legacyText = "synthetic-legacy-body-clipboard-upgrade-\u{1F680}"
 private let newText = "synthetic-new-body-clipboard-upgrade-\u{4E2D}\u{6587}"
 private let sourceID = "test.oilfind.clipboard-upgrade"
-private func waitFor(_ condition: () -> Bool) throws {
-    let deadline = Date().addingTimeInterval(10)
+private func waitFor(timeout: TimeInterval = 10, _ condition: () -> Bool) throws {
+    let deadline = Date().addingTimeInterval(timeout)
     while !condition(), Date() < deadline {
         RunLoop.main.run(until: Date().addingTimeInterval(0.01))
     }
@@ -165,10 +165,98 @@ private func inspect(_ url: URL, entries: [ClipboardEntry]) throws {
     }
     print("PASS disk-ciphertext mode=0600 count=\(entries.count) sha256=\(digest(bytes))")
 }
+
+private func probeReleasePartition(_ command: String, root: URL, keychain: SecKeychain) throws {
+    try require(Bundle.main.object(forInfoDictionaryKey: "OilFindUsesKeyService") == nil, "release-direct-keychain-path")
+    let keys = ClipboardKeychain(keychain: keychain)
+    let clips = ClipboardEncryptedStorage(io: ClipboardArchiveFile(url: root.appendingPathComponent("clipboard.encrypted")), keys: keys)
+    let captures = CaptureArchive(directory: root.appendingPathComponent("captures"), keys: keys, existingMasterArchive: { false })
+    let materials = CaptureArchive(directory: root.appendingPathComponent("capture-materials"), keys: keys,
+                                   purpose: "materials", existingMasterArchive: { true })
+    let screenshot = { (id: UUID) throws -> CaptureDocument in
+        var document = CaptureDocument(original: try CaptureRaster(image: unwrapImageContext().makeImage()!))
+        document.id = id
+        document.annotations = [CaptureAnnotation(tool: .redact, rect: CGRect(x: 1, y: 2, width: 10, height: 8))]
+        return document
+    }
+    let annotation = CaptureAnnotation(tool: .text, rect: CGRect(x: 1, y: 1, width: 20, height: 12), text: "Synthetic material")
+
+    func readArchives(expectNew: Bool = false) throws {
+        let entries = try captures.load()
+        try require(entries.map(\.id) == (expectNew ? [imageID, legacyID] : [legacyID]), "release-screenshot-IDs")
+        for entry in entries { try require(try captures.document(entry).annotations.first?.tool == .redact, "release-editable-screenshot") }
+        let savedMaterials = try materials.load()
+        try require(savedMaterials.count == 1, "release-material-count")
+        try require(try materials.material(savedMaterials[0]).annotations.first?.text == annotation.text, "release-material-content")
+        try require(try clips.load().first?.id == textID, "release-clipboard-content")
+    }
+
+    switch command {
+    case "partition-seed":
+        try clips.save([ClipboardEntry(id: textID, text: "Synthetic clipboard fixture")])
+        try captures.save(screenshot(legacyID), retention: .init(), now: Date())
+        try materials.save(CaptureMaterial(title: "Synthetic material", annotations: [annotation], resources: [:]), now: Date())
+        try readArchives()
+    case "partition-read-old", "partition-read-new":
+        try readArchives(expectNew: command == "partition-read-new")
+    case "partition-denied", "partition-authorize", "partition-cancel":
+        #if UPGRADE_V1
+        throw ProbeFailure(check: "release-recovery-requires-new-storage")
+        #else
+        let history = CaptureHistory(archive: captures, materialArchive: materials,
+                                     authorizationKeys: ClipboardKeychain(allowsInteraction: true, keychain: keychain))
+        history.load()
+        try waitFor { history.pending == 0 }
+        try require(history.failure == .keychainUnavailable && history.needsPersistenceAccess, "release-silent-partition-denial")
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: ClipboardKeyService.service, kSecAttrAccount as String: ClipboardKeyService.account,
+            kSecMatchSearchList as String: [keychain], kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        let partitionDenied: OSStatus = -2147416032 // CSSMERR_CSP_OPERATION_AUTH_DENIED
+        try require([errSecInteractionNotAllowed, errSecAuthFailed, partitionDenied].contains(status), "release-system-denial OSStatus=\(status)")
+        print("PASS release-silent-partition-denial OSStatus=\(status)")
+        if command != "partition-denied" {
+            history.requestPersistenceAccess()
+            try waitFor(timeout: 120) { !history.requestingPersistenceAccess }
+        }
+        if command == "partition-authorize" {
+            try require(history.failure == nil && !history.needsPersistenceAccess, "release-durable-authorization")
+            try readArchives()
+        } else {
+            var saved: Bool?
+            history.save(try screenshot(imageID)) { saved = $0 }
+            history.save(CaptureMaterial(title: "Rejected material", annotations: [annotation], resources: [:]))
+            try waitFor { history.pending == 0 }
+            try require(saved == false && history.failure == .keychainUnavailable, "release-denial-protects-capture-and-material")
+            do {
+                _ = try clips.load()
+                throw ProbeFailure(check: "release-denial-protects-clipboard")
+            } catch ClipboardFailure.keychainUnavailable {}
+            do {
+                try clips.save([])
+                throw ProbeFailure(check: "release-denial-blocks-clipboard-write")
+            } catch ClipboardFailure.preservedArchive {}
+        }
+        #endif
+    case "partition-write-new":
+        try readArchives()
+        let history = CaptureHistory(archive: captures, materialArchive: materials)
+        var saved: Bool?
+        history.save(try screenshot(imageID)) { saved = $0 }
+        try waitFor { saved != nil }
+        try require(saved == true, "release-new-screenshot-saved")
+    default:
+        throw ProbeFailure(check: "unknown-release-partition-command")
+    }
+    print("PASS \(command)")
+}
+
 private func probe(_ arguments: [String]) throws {
     try require(arguments.count == 4, "probe-arguments")
     let command = arguments[1], root = URL(fileURLWithPath: arguments[2], isDirectory: true)
     let keychain = try openKeychain(arguments[3])
+    if command.hasPrefix("partition-") { return try probeReleasePartition(command, root: root, keychain: keychain) }
     let archiveURL = root.appendingPathComponent("history.encrypted")
     let io = ClipboardArchiveFile(url: archiveURL)
     let keys = ClipboardKeychain(service: sourceID, keychain: keychain)
@@ -304,7 +392,7 @@ private func probe(_ arguments: [String]) throws {
 @main private enum Main {
     static func main() {
         do {
-            // Never restore interaction to true; this process must remain unable to prompt.
+            // Only the explicit recovery phase may temporarily enable interaction.
             try checked(SecKeychainSetUserInteractionAllowed(false), "disable-security-UI")
             #if KEYCHAIN_ADMIN
             try admin(CommandLine.arguments)
@@ -313,7 +401,7 @@ private func probe(_ arguments: [String]) throws {
             #endif
         } catch {
             let check = (error as? ProbeFailure)?.check ?? "operation-failed"
-            fputs("FAIL \(check) (no UI/ACL/trust fallback)\n", stderr)
+            fputs("FAIL \(check)\n", stderr)
             exit(1)
         }
     }

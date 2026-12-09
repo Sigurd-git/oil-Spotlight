@@ -125,8 +125,18 @@ struct CaptureSettingsSections: View {
             Text(L10n.text("capture.history.policy")).font(.caption).foregroundStyle(.secondary)
             Text(L10n.text("capture.history.warning")).font(.caption).foregroundStyle(.secondary)
             Text(L10n.text("capture.history.count", String(history.entries.count), String(history.materials.count)))
-            Text(history.pending > 0 ? L10n.text("capture.history.pending") : history.error ?? L10n.text("capture.history.saved")).font(.caption).foregroundStyle(history.error == nil ? Color.secondary : Color.red)
-            if history.error != nil { Button(L10n.text("capture.history.retry")) { history.retry() } }
+            if history.requestingPersistenceAccess {
+                Text(L10n.text("capture.history.waitingForKeychain")).font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text(history.pending > 0 ? L10n.text("capture.history.pending") : history.error ?? L10n.text("capture.history.saved"))
+                    .font(.caption).foregroundStyle(history.error == nil ? Color.secondary : Color.red)
+            }
+            if history.needsPersistenceAccess {
+                Button(L10n.text("clipboard.authorizeStorage")) { history.requestPersistenceAccess() }.disabled(history.pending > 0)
+                Text(L10n.text("capture.history.authorizeHint")).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if history.error != nil { Button(L10n.text("capture.history.retry")) { history.retry() }.disabled(history.pending > 0) }
             Button(L10n.text("capture.action.history")) { model.onHistory?() }
             Button(L10n.text("capture.history.clear")) { confirmClear = true }.disabled(history.entries.isEmpty)
         }

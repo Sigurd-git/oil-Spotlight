@@ -3,9 +3,14 @@ import CryptoKit
 import ImageIO
 import UniformTypeIdentifiers
 
-enum CaptureFailure: Error, LocalizedError {
-    case permission, invalidImage, capacity, cancelled, mismatch, storage, protectedArchive
-    var errorDescription: String? { L10n.text("capture.error." + String(describing: self)) }
+enum CaptureFailure: String, Error, LocalizedError {
+    case permission, invalidImage, capacity, cancelled, mismatch, storage
+    case keychainUnavailable, keyUnavailable, corruptArchive, readFailed, writeFailed
+    var errorDescription: String? { L10n.text("capture.error." + rawValue) }
+
+    static func fromKeyError(_ error: Error) -> Self {
+        (error as? ClipboardFailure) == .keyUnavailable ? .keyUnavailable : .keychainUnavailable
+    }
 }
 
 struct CaptureRaster: Codable, Equatable {
