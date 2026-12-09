@@ -53,6 +53,13 @@ evidence=$(mktemp -d "$repo/build/validation/clipboard-upgrade.XXXXXXXX")
 temporary=$(mktemp -d /private/tmp/oil-clipboard-upgrade.XXXXXXXX)
 chmod 700 "$temporary" "$evidence"
 keychain="$temporary/isolated.keychain"
+if [[ -n "$partition_mode" ]]; then
+    # securityd creates the legacy database format outside Library/Keychains.
+    # A private directory with that layout enables partitions without using
+    # the current account's Library or its login keychain.
+    mkdir -p "$temporary/Library/Keychains"
+    keychain="$temporary/Library/Keychains/isolated.keychain"
+fi
 admin="$temporary/keychain-admin"
 probe="$repo/Tests/Integration/ClipboardUpgradeProbe.swift"
 identifier='test.oilfind.clipboard-upgrade.stable'
@@ -221,8 +228,13 @@ if [[ -n "$partition_mode" ]]; then
     binary="$app/Contents/MacOS/OilFind"
     mv "$temporary/v1.app" "$app"
     bounded "$binary" partition-seed "$evidence/history" "$keychain"
+    bounded "$binary" partition-read-old "$evidence/history" "$keychain"
     bounded /usr/bin/security set-generic-password-partition-list -s com.oiloil.find.clipboard-history -a aes-gcm-v1 \
         -S "cdhash:$(cat "$evidence/v1.cdhash")" -k "$(cat "$temporary/password")" "$keychain"
+    if ! awk '$1 == "version:" && $2 >= 512 { found = 1 } END { exit !found }' "$evidence/results.log"; then
+        echo 'FAIL isolated keychain does not use the partitioned database format'
+        exit 1
+    fi
     rm -f "$temporary/password"
     bounded "$binary" partition-read-old "$evidence/history" "$keychain"
     find "$evidence/history" -type f -name '*.encrypted' -exec shasum -a 256 '{}' + | LC_ALL=C sort > "$evidence/before.sha256"

@@ -207,12 +207,14 @@ private func probeReleasePartition(_ command: String, root: URL, keychain: SecKe
                                      authorizationKeys: ClipboardKeychain(allowsInteraction: true, keychain: keychain))
         history.load()
         try waitFor { history.pending == 0 }
-        try require(history.failure == .keychainUnavailable && history.needsPersistenceAccess, "release-silent-partition-denial")
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: ClipboardKeyService.service, kSecAttrAccount as String: ClipboardKeyService.account,
             kSecMatchSearchList as String: [keychain], kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
+        let archiveCategory = history.failure?.rawValue ?? "none"
+        try require(history.failure == .keychainUnavailable && history.needsPersistenceAccess,
+                    "release-silent-partition-denial category=\(archiveCategory) OSStatus=\(status)")
         let partitionDenied: OSStatus = -2147416032 // CSSMERR_CSP_OPERATION_AUTH_DENIED
         try require([errSecInteractionNotAllowed, errSecAuthFailed, partitionDenied].contains(status), "release-system-denial OSStatus=\(status)")
         print("PASS release-silent-partition-denial OSStatus=\(status)")
