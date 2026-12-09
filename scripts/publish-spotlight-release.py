@@ -44,7 +44,7 @@ def publish(tag, commit, directory):
     if match is None:
         raise ValueError("Release tags must use spotlight-vMAJOR.MINOR.PATCH.")
     version = match[1]
-    archive = directory / f"oil-spotlight-{version}.zip"
+    archive = directory / f"oil-spotlight-{version}.dmg"
     metadata = directory / METADATA
     manifest = json.loads(metadata.read_bytes())
     archive_digest = digest(archive)

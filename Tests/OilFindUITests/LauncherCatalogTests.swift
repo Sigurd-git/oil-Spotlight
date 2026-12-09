@@ -75,6 +75,20 @@ final class LauncherCatalogTests: XCTestCase {
         XCTAssertTrue(scanned.first?.aliases.contains("中文工具") ?? false)
     }
 
+    func testApplicationIndexesEnglishFromRegionalStringsWithChineseBundleName() throws {
+        let root = try temporaryDirectory()
+        let appURL = root.appendingPathComponent("系统工具.app", isDirectory: true)
+        try makeApp(at: appURL, name: "系统工具", bundleID: "example.localized-tool",
+                    localizedNames: ["en-AU": ["CFBundleDisplayName": "Network Diagnostics"],
+                                     "zh-Hant": ["CFBundleDisplayName": "網路診斷"]])
+
+        let catalog = ApplicationCatalog(snapshot: true)
+        catalog.prepareSnapshot(ApplicationCatalog.scan(roots: [root]))
+        for query in ["network diagnostics", "網路診斷", "系统工具"] {
+            XCTAssertEqual(catalog.search(query).map(\.path), [appURL.path], query)
+        }
+    }
+
     func testBlankBundleNamesFallBackWithoutBlankSearchAliases() throws {
         let root = try temporaryDirectory()
         let fileNameFallback = root.appendingPathComponent("Unnamed Tool.app", isDirectory: true)

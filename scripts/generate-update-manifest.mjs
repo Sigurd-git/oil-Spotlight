@@ -6,7 +6,7 @@ import { basename } from 'node:path';
 import { releases } from '../site/content/releases.ts';
 
 const [plist, archive, output] = process.argv.slice(2);
-if (!plist || !archive || !output) throw new Error('Usage: generate-update-manifest.mjs <Info.plist> <zip> <output>');
+if (!plist || !archive || !output) throw new Error('Usage: generate-update-manifest.mjs <Info.plist> <package> <output>');
 const info = JSON.parse(execFileSync('python3', ['-c', `
 import json, plistlib, sys
 with open(sys.argv[1], 'rb') as source:
@@ -18,7 +18,7 @@ const version = info.CFBundleShortVersionString;
 const build = Number(info.CFBundleVersion);
 const minimumSystemVersion = info.LSMinimumSystemVersion;
 const spotlight = info.OilFindUpdateChannel === 'spotlight-fork';
-const archiveName = `oil-spotlight-${version}.zip`;
+const archiveName = `oil-spotlight-${version}.dmg`;
 if (info.OilFindUpdateChannel !== null && !spotlight) throw new Error('Unknown update channel.');
 if (spotlight && (basename(archive) !== archiveName || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version))) {
   throw new Error('The Spotlight release needs a three-component version and its matching archive name.');

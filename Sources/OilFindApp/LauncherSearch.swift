@@ -436,14 +436,18 @@ final class SearchCoordinator {
                         filesPending: Bool = false, allResultsOrder: AllResultsOrder = .defaultOrder) -> SearchSnapshot {
         guard scope == .all else { return SearchSnapshot(raw: raw, scope: scope, filePresentation: scope == .files ? filePresentation : nil, leading: extras, filesPending: filesPending) }
         var groups: [SearchScope: [LauncherRow]] = [:]
-        var leading: [LauncherRow] = [], afterFiles: [LauncherRow] = []
+        var leading: [LauncherRow] = [], exactSettings: [LauncherRow] = [], afterFiles: [LauncherRow] = []
         var appPaths = Set<String>()
+        let query = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedQuery = LauncherMatch.normalize(query)
         for row in extras {
             switch row {
             case .answer, .currency, .url, .web: leading.append(row)
             case .app(let app):
                 if appPaths.insert(app.path).inserted { groups[.apps, default: []].append(row) }
-            case .setting: groups[.settings, default: []].append(row)
+            case .setting(let setting):
+                if allResultsOrder == .defaultOrder && setting.matchesName(normalizedQuery) { exactSettings.append(row) }
+                else { groups[.settings, default: []].append(row) }
             case .action(let action):
                 if LauncherMatch.rank(raw, in: action.aliases) == 0 { leading.append(row) }
                 else { groups[.settings, default: []].append(row) }
@@ -451,12 +455,12 @@ final class SearchCoordinator {
             default: break
             }
         }
-        if raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if query.isEmpty {
             leading = groups[.apps] ?? []
         } else {
             var passedFiles = false
             for source in allResultsOrder.scopes {
-                if source == .files { passedFiles = true; continue }
+                if source == .files { leading += exactSettings; passedFiles = true; continue }
                 guard let rows = groups[source] else { continue }
                 if passedFiles { afterFiles += rows }
                 else { leading += rows }

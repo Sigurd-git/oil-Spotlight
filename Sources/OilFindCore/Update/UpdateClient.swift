@@ -80,8 +80,9 @@ public final class UpdateClient {
     public func download(_ manifest: UpdateManifest, progress: @escaping (Double) -> Void) async throws -> URL {
         guard UpdateManifest.validURL(manifest.url, allowLocalhost: allowLocalhost) else { throw UpdateFailure.other }
         if spotlight, !SpotlightRelease.isArchiveURL(manifest) { throw UpdateFailure.releaseIncomplete }
+        let fileName = spotlight && manifest.url.pathExtension == "dmg" ? "update.dmg" : "update.zip"
         return try await withCheckedThrowingContinuation { continuation in
-            let delegate = UpdateDownload(size: manifest.size, githubAsset: spotlight, progress: progress) { continuation.resume(with: $0) }
+            let delegate = UpdateDownload(size: manifest.size, fileName: fileName, githubAsset: spotlight, progress: progress) { continuation.resume(with: $0) }
             let session = URLSession(configuration: configuration(), delegate: delegate, delegateQueue: nil)
             session.downloadTask(with: manifest.url).resume()
         }
@@ -103,11 +104,12 @@ private class UpdateRedirect: NSObject, URLSessionTaskDelegate, @unchecked Senda
 
 private final class UpdateDownload: UpdateRedirect, URLSessionDownloadDelegate, @unchecked Sendable {
     private let size: Int64
+    private let fileName: String
     private let progress: (Double) -> Void
     private var completion: ((Result<URL, Error>) -> Void)?
     private var failure: UpdateFailure?
-    init(size: Int64, githubAsset: Bool, progress: @escaping (Double) -> Void, completion: @escaping (Result<URL, Error>) -> Void) {
-        self.size = size; self.progress = progress; self.completion = completion
+    init(size: Int64, fileName: String, githubAsset: Bool, progress: @escaping (Double) -> Void, completion: @escaping (Result<URL, Error>) -> Void) {
+        self.size = size; self.fileName = fileName; self.progress = progress; self.completion = completion
         super.init(githubAsset: githubAsset)
     }
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
@@ -119,7 +121,7 @@ private final class UpdateDownload: UpdateRedirect, URLSessionDownloadDelegate, 
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("oilfind-download-" + UUID().uuidString, isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-            let archive = directory.appendingPathComponent("update.zip")
+            let archive = directory.appendingPathComponent(fileName)
             try FileManager.default.moveItem(at: location, to: archive)
             finish(session, .success(archive))
         } catch {

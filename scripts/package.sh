@@ -18,8 +18,15 @@ if [[ -e "$RELEASE_DIR" ]]; then
 fi
 mkdir -p "$RELEASE_PARENT"
 stage="$(mktemp -d "$RELEASE_PARENT/.stage.XXXXXX")"
-trap 'rm -rf "$stage"' EXIT
-ARCHIVE_PATH="$stage/oil-spotlight-$VERSION.zip"
+mount_point=""
+cleanup() {
+    if [[ -n "$mount_point" ]]; then
+        hdiutil detach "$mount_point" || hdiutil detach -force "$mount_point" || return
+    fi
+    rm -rf "$stage"
+}
+trap cleanup EXIT
+ARCHIVE_PATH="$stage/oil-spotlight-$VERSION.dmg"
 REQUIREMENT="identifier \"com.oiloil.find\" and certificate leaf = H\"$OIL_SPOTLIGHT_RELEASE_CERTIFICATE\""
 
 OILFIND_FREE=1 OILFIND_SIGN_IDENTITY="$OIL_SPOTLIGHT_RELEASE_CERTIFICATE" OILFIND_REQUIRE_STABLE_SIGNING=0 "$PROJECT_DIR/scripts/build-app.sh"
@@ -27,16 +34,23 @@ OILFIND_FREE=1 OILFIND_SIGN_IDENTITY="$OIL_SPOTLIGHT_RELEASE_CERTIFICATE" OILFIN
 lipo "$APP_PATH/Contents/MacOS/OilFind" -verify_arch arm64
 swift "$PROJECT_DIR/scripts/verify-signature.swift" "$APP_PATH" com.oiloil.find "$REQUIREMENT"
 
-# The 1.8.3 updater requires this top-level bundle name in release ZIP files.
-archive_app="$stage/oil-spotlight.app"
-ditto "$APP_PATH" "$archive_app"
-ditto -c -k --sequesterRsrc --keepParent "$archive_app" "$ARCHIVE_PATH"
-rm -rf "$archive_app"
-LAUNCH_ARGUMENTS=(--requirement "$REQUIREMENT" "$ARCHIVE_PATH")
+image_root="$stage/image"
+mkdir "$image_root" "$stage/mounted"
+ditto "$APP_PATH" "$image_root/Oil Spotlight.app"
+ln -s /Applications "$image_root/Applications"
+hdiutil create -fs HFS+ -format UDZO -volname 'Oil Spotlight' -srcfolder "$image_root" "$ARCHIVE_PATH"
+rm -rf "$image_root"
+hdiutil verify "$ARCHIVE_PATH"
+hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$stage/mounted" "$ARCHIVE_PATH"
+mount_point="$stage/mounted"
+LAUNCH_ARGUMENTS=(--requirement "$REQUIREMENT" "$mount_point/Oil Spotlight.app")
 if [[ "${OILFIND_ISOLATED_LAUNCH_CHECK:-0}" == 1 ]]; then
     LAUNCH_ARGUMENTS=(--isolated-instance "${LAUNCH_ARGUMENTS[@]}")
 fi
 python3 Tests/Scripts/test_packaged_launch.py "${LAUNCH_ARGUMENTS[@]}"
+hdiutil detach "$mount_point"
+mount_point=""
+if [[ -d "$stage/mounted" ]]; then rmdir "$stage/mounted"; fi
 node --experimental-strip-types scripts/generate-update-manifest.mjs \
     "$APP_PATH/Contents/Info.plist" "$ARCHIVE_PATH" "$stage/oil-spotlight-update.json"
 python3 -c 'import os, sys; os.rename(sys.argv[1], sys.argv[2])' "$stage" "$RELEASE_DIR"

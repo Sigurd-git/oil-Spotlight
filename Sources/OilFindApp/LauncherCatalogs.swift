@@ -47,7 +47,7 @@ enum LauncherMatch {
         return overall
     }
 
-    private static func normalize<S: StringProtocol>(_ value: S) -> String {
+    static func normalize<S: StringProtocol>(_ value: S) -> String {
         String(value).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
             .lowercased()
     }
@@ -196,7 +196,7 @@ final class ApplicationCatalog: ObservableObject {
                             bundle.object(forInfoDictionaryKey: "CFBundleName"),
                             raw["CFBundleDisplayName"], raw["CFBundleName"]]
                     .compactMap { nonemptyName($0 as? String) }.first ?? fileName
-                let localizedStrings = localizedInfoPlistStrings(in: url)
+                let localizedStrings = localizedInfoPlistNames(in: bundle)
                 let bilingualNames = [raw["CFBundleDisplayName"], localized["CFBundleDisplayName"], raw["CFBundleName"],
                                       localized["CFBundleName"], fileName].compactMap { nonemptyName($0 as? String) }
                     + localizedStrings
@@ -214,12 +214,16 @@ final class ApplicationCatalog: ObservableObject {
         return name
     }
 
-    private static func localizedInfoPlistStrings(in bundleURL: URL) -> [String] {
-        let resources = bundleURL.appendingPathComponent("Contents/Resources", isDirectory: true)
-        let localizations = ["en", "en_GB", "zh_CN", "zh-Hans", "zh_Hans", "zh"]
+    private static func localizedInfoPlistNames(in bundle: Bundle) -> [String] {
+        guard let resources = bundle.resourceURL else { return [] }
         var values: [String] = []
-        for localization in localizations {
-            let file = resources.appendingPathComponent(localization + ".lproj/InfoPlist.strings")
+        for localization in bundle.localizations {
+            // Read each resource explicitly, independent of the current language and Bundle's fallback rules.
+            guard !localization.contains("/"),
+                  let language = localization.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first,
+                  ["en", "zh", "english", "chinese", "base"].contains(String(language)) else { continue }
+            let file = resources.appendingPathComponent(localization + ".lproj", isDirectory: true)
+                .appendingPathComponent("InfoPlist.strings")
             guard let data = try? Data(contentsOf: file),
                   let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
                   let dictionary = plist as? [String: Any] else { continue }
@@ -288,6 +292,7 @@ struct SystemSetting: Identifiable, Equatable {
     let id: String
     private let englishName: String
     private let chineseName: String
+    private let exactNames: Set<String>
     private let localizedSubtitle: String
     var subtitle: String { L10n.relocalized(localizedSubtitle) ?? localizedSubtitle }
     let symbol: String
@@ -300,9 +305,11 @@ struct SystemSetting: Identifiable, Equatable {
     static var accessibility: SystemSetting { SystemSettingsCatalog.entries.first { $0.id == "accessibility" }! }
 
     init(id: String, englishName: String, chineseName: String, subtitle: String = "", symbol: String,
-         aliases: [String] = [], url: URL, fallbackURL: URL? = nil, breadcrumb: String = "") {
+         aliases: [String] = [], alternateNames: [String] = [], url: URL, fallbackURL: URL? = nil, breadcrumb: String = "") {
         self.id = id; self.englishName = englishName; self.chineseName = chineseName; self.localizedSubtitle = subtitle
-        var indexedAliases = [englishName, chineseName] + aliases
+        let names = [englishName, chineseName] + alternateNames
+        self.exactNames = Set(names.map { LauncherMatch.normalize($0) })
+        var indexedAliases = names + aliases
         for source in indexedAliases {
             var full: [UInt8] = [], initials: [UInt8] = []
             let hasPinyin = Array(source.utf8).withUnsafeBufferPointer { bytes in
@@ -316,13 +323,17 @@ struct SystemSetting: Identifiable, Equatable {
         self.symbol = symbol; self.aliases = Array(Set(indexedAliases)).sorted(); self.url = url; self.fallbackURL = fallbackURL ?? url
         self.breadcrumb = breadcrumb
     }
+
+    func matchesName(_ normalizedQuery: String) -> Bool { exactNames.contains(normalizedQuery) }
 }
 
 enum SystemSettingsCatalog {
     private static let catalog = makeEntries(osVersion: ProcessInfo.processInfo.operatingSystemVersion)
     static var entries: [SystemSetting] { catalog }
     static func search(_ query: String) -> [SystemSetting] {
+        let normalizedQuery = LauncherMatch.normalize(query.trimmingCharacters(in: .whitespacesAndNewlines))
         let ranked: [(setting: SystemSetting, rank: Int)] = entries.compactMap { setting -> (SystemSetting, Int)? in
+            if setting.matchesName(normalizedQuery) { return (setting, -1) }
             guard let rank = LauncherMatch.rank(query, in: [setting.name, setting.id, setting.subtitle, setting.breadcrumb] + setting.aliases) else { return nil }
             return (setting: setting, rank: rank)
         }
@@ -369,6 +380,7 @@ enum SystemSettingsCatalog {
     }
 
     static func makeEntries(osVersion: OperatingSystemVersion) -> [SystemSetting] {
+        let alternateNames = ["displays": ["Display"], "wifi": ["WiFi", "Wi Fi"]]
         let specs: [(String,String,String,String,[String],String,String)] = [
             ("displays","Displays","显示器","display",["screen","屏幕","monitor","分辨率"],"com.apple.Displays-Settings.extension","com.apple.preference.displays"),
             ("sound","Sound","声音","speaker.wave.2",["audio","volume","麦克风"],"com.apple.Sound-Settings.extension","com.apple.preference.sound"),
@@ -422,8 +434,9 @@ enum SystemSettingsCatalog {
             let breadcrumb = id == "keyshortcuts" ? "Keyboard › Keyboard Shortcuts"
                 : id == "fulldiskaccess" ? "Privacy & Security › Full Disk Access" : en
             let subtitle = id == "keyshortcuts" ? L10n.text("settings.keyboardShortcutsHint") : ""
+            let names = (alternateNames[id] ?? []) + (en.contains(" & ") ? [en.replacingOccurrences(of: " & ", with: " and ")] : [])
             return SystemSetting(id: id, englishName: en, chineseName: zh, subtitle: subtitle, symbol: symbol, aliases: aliases,
-                                 url: top, fallbackURL: fallback, breadcrumb: breadcrumb)
+                                 alternateNames: names, url: top, fallbackURL: fallback, breadcrumb: breadcrumb)
         }
     }
 }

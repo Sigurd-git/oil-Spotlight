@@ -77,18 +77,21 @@ describe('updates and release notes', () => {
     try {
       const plist = new URL('../../Resources/Info.plist', import.meta.url).pathname;
       const release = releases[0];
-      const archive = join(directory, `oil-spotlight-${release.version}.zip`);
+      const archive = join(directory, `oil-spotlight-${release.version}.dmg`);
       const output = join(directory, 'oil-spotlight-update.json');
       const script = new URL('../../scripts/generate-update-manifest.mjs', import.meta.url).pathname;
       writeFileSync(archive, 'fork archive');
       execFileSync(process.execPath, ['--experimental-strip-types', script, plist, archive, output], { stdio: 'pipe' });
       expect(JSON.parse(readFileSync(output, 'utf8'))).toMatchObject({
         version: release.version,
-        url: `https://github.com/Sigurd-git/oil-Spotlight/releases/download/spotlight-v${release.version}/oil-spotlight-${release.version}.zip`,
+        url: `https://github.com/Sigurd-git/oil-Spotlight/releases/download/spotlight-v${release.version}/oil-spotlight-${release.version}.dmg`,
         size: 12,
         sha256: createHash('sha256').update('fork archive').digest('hex'),
         notes: release.notes,
       });
+      const zip = join(directory, `oil-spotlight-${release.version}.zip`);
+      writeFileSync(zip, 'old package format');
+      expect(() => execFileSync(process.execPath, ['--experimental-strip-types', script, plist, zip, output], { stdio: 'pipe' })).toThrow(/matching archive name/);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

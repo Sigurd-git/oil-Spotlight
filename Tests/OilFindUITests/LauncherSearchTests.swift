@@ -157,7 +157,7 @@ final class LauncherSearchTests: XCTestCase {
 
     func testDefaultAndCustomSourceOrderWithScopeIsolation() {
         let apps = (0..<7).map { LauncherApp(name: "Project notes", path: "/Applications/Notes\($0).app") }
-        let setting = SystemSetting(id: "test-notes", englishName: "notes", chineseName: "notes", symbol: "gear",
+        let setting = SystemSetting(id: "test-notes", englishName: "Search notes", chineseName: "搜索笔记", symbol: "gear",
                                     url: URL(string: "https://example.com/settings")!)
         let files = result(store(["notes", "notes.txt"]), raw: "notes")
         let clipboard = LauncherRow.clipboard(ClipboardEntry(text: "notes"))
@@ -179,6 +179,35 @@ final class LauncherSearchTests: XCTestCase {
         XCTAssertNil(appOnly.fileResult); XCTAssertEqual(identities(appOnly), appRows.map(\.identity))
         let fileOnly = SearchCoordinator.compose(raw: "notes", scope: .files, fileResult: files, extras: [])
         XCTAssertEqual(fileOnly.count, 2); XCTAssertTrue(fileOnly.leading.isEmpty)
+    }
+
+    func testEnglishSystemSettingIsVisibleInChineseResultsWithMatchingFiles() {
+        let previousLanguage = L10n.snapshotChinese
+        L10n.snapshotChinese = true
+        defer { L10n.snapshotChinese = previousLanguage }
+        let fileQueue = DispatchQueue(label: "LauncherSearchTests.localized-settings.files")
+        let sourceQueue = DispatchQueue(label: "LauncherSearchTests.localized-settings.sources")
+        let coordinator = SearchCoordinator(fileQueue: fileQueue, sourceQueue: sourceQueue)
+        let files = store((0..<30).map { "display review \($0).pdf" })
+        var latest: SearchSnapshot?
+        coordinator.onUpdate = { snapshot, _ in latest = snapshot }
+
+        search(coordinator, raw: "display", store: files)
+        drain([fileQueue, sourceQueue])
+        XCTAssertEqual(latest?.row(at: 0)?.identity, "setting:displays")
+        XCTAssertEqual(latest?.row(at: 0)?.title, "显示器")
+        XCTAssertEqual(latest?.fileResult?.total, 30)
+
+        search(coordinator, raw: "display", store: files, allResultsOrder: AllResultsOrder([.files]))
+        drain([fileQueue, sourceQueue])
+        XCTAssertEqual(latest?.position(of: "setting:displays"), 30)
+
+        for (query, id) in [("Displays", "displays"), ("显示器", "displays"), ("xianshiqi", "displays"),
+                            ("Privacy and Security", "privacysecurity"), ("WiFi", "wifi")] {
+            search(coordinator, raw: query, scope: .settings)
+            drain([sourceQueue])
+            XCTAssertEqual(latest?.row(at: 0)?.identity, "setting:" + id, query)
+        }
     }
 
     func testIdentityRecoveryUsesPathWhenSameStoreHasNoFileIDAndAfterStoreReplacement() throws {

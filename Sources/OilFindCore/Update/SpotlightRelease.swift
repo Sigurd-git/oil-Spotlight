@@ -6,6 +6,7 @@ public struct SpotlightRelease {
     public static let releasesURL = URL(string: "https://github.com/" + repository + "/releases")!
     static let releasesAPI = URL(string: "https://api.github.com/repos/" + repository + "/releases")!
     static let manifestName = "oil-spotlight-update.json"
+    private static let firstDiskImage = SemanticVersion("1.8.4")!
 
     struct Asset: Decodable {
         let name: String
@@ -52,13 +53,13 @@ public struct SpotlightRelease {
     }
 
     init(release: Release) throws {
-        guard let version = release.version?.text,
-              let metadata = Self.asset(named: Self.manifestName, in: release, version: version),
+        guard let version = release.version,
+              let metadata = Self.asset(named: Self.manifestName, in: release, version: version.text),
               metadata.size <= 1_048_576,
-              let archive = Self.asset(named: Self.archiveName(version), in: release, version: version) else {
+              let archive = Self.asset(named: Self.archiveName(version), in: release, version: version.text) else {
             throw UpdateFailure.releaseIncomplete
         }
-        self.version = version
+        self.version = version.text
         self.metadata = metadata
         self.archive = archive
     }
@@ -70,14 +71,17 @@ public struct SpotlightRelease {
         return asset
     }
 
-    private static func archiveName(_ version: String) -> String { "oil-spotlight-\(version).zip" }
+    private static func archiveName(_ version: SemanticVersion) -> String {
+        "oil-spotlight-\(version.text).\(version < firstDiskImage ? "zip" : "dmg")"
+    }
 
     static func assetURL(version: String, name: String) -> URL {
         releasesURL.appendingPathComponent("download").appendingPathComponent("spotlight-v" + version).appendingPathComponent(name)
     }
 
     static func isArchiveURL(_ manifest: UpdateManifest) -> Bool {
-        manifest.url == assetURL(version: manifest.version, name: archiveName(manifest.version))
+        guard let version = SemanticVersion(manifest.version) else { return false }
+        return manifest.url == assetURL(version: version.text, name: archiveName(version))
     }
 
     func checkedManifest(_ data: Data) throws -> UpdateManifest {

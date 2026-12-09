@@ -9,6 +9,15 @@ export const changelogTitle = { zh: '更新日志', en: 'Changelog' };
 // The single source for the website and the packaged update manifest.
 export const releases: Release[] = [
   {
+    version: '1.8.4', date: '2026-12-08',
+    notes: {
+      zh: ['中文 macOS 上可用英文原名搜索系统应用和系统设置。例如输入 display，可以找到「显示器」。默认的「全部」范围会把直接命中的设置排在文件之前。',
+        '安装包改为 DMG。使用 1.8.3 的用户请退出旧版，将旧的 oil-spotlight.app 移出「应用程序」，再从 DMG 拖入新版。之后可在应用内继续更新。'],
+      en: ['Search system apps and settings by their English names on Chinese macOS. For example, display finds 显示器 (Displays). In the default All results order, settings matched by name appear before files.',
+        'Oil Spotlight now ships as a DMG. If you use 1.8.3, quit it, move the old oil-spotlight.app out of Applications, then drag the new app from the DMG into Applications. In-app updates resume from 1.8.4.'],
+    },
+  },
+  {
     version: '1.8.3', date: '2026-12-07',
     notes: {
       zh: ['独立版本命名为 oil-spotlight，从自己的 GitHub Releases 检查更新。',

@@ -142,6 +142,7 @@ public struct SystemUpdateFiles: UpdateFileOperations {
         guard hash.finalize().map({ String(format: "%02x", $0) }).joined() == manifest.sha256 else { throw UpdateFailure.integrity }
     }
     public func extractArchive(_ archive: URL, into workspace: URL) throws -> URL {
+        if spotlight && archive.pathExtension == "dmg" { return try copyDiskImageApp(archive, into: workspace) }
         // This app has no symlinks. Reject traversal and links before invoking ditto.
         let entries = try process("/usr/bin/zipinfo", ["-1", archive.path]).split(separator: "\n")
         guard !entries.isEmpty, entries.allSatisfy({ entry in
@@ -154,6 +155,24 @@ public struct SystemUpdateFiles: UpdateFileOperations {
         _ = try process("/usr/bin/ditto", ["-x", "-k", archive.path, extraction.path])
         let app = extraction.appendingPathComponent(bundledApp, isDirectory: true)
         guard fm.fileExists(atPath: app.path), (try? app.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false else { throw UpdateFailure.integrity }
+        return app
+    }
+    private func copyDiskImageApp(_ archive: URL, into workspace: URL) throws -> URL {
+        let mount = workspace.appendingPathComponent("volume", isDirectory: true)
+        try fm.createDirectory(at: mount, withIntermediateDirectories: false)
+        _ = try process("/usr/bin/hdiutil", ["attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount.path, archive.path])
+        defer {
+            if (try? process("/usr/bin/hdiutil", ["detach", mount.path])) == nil {
+                _ = try? process("/usr/bin/hdiutil", ["detach", "-force", mount.path])
+            }
+        }
+        let source = mount.appendingPathComponent("Oil Spotlight.app", isDirectory: true)
+        let properties = try? source.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard properties?.isDirectory == true, properties?.isSymbolicLink == false else { throw UpdateFailure.integrity }
+        let extraction = workspace.appendingPathComponent("unpacked", isDirectory: true)
+        try fm.createDirectory(at: extraction, withIntermediateDirectories: false)
+        let app = extraction.appendingPathComponent(source.lastPathComponent, isDirectory: true)
+        _ = try process("/usr/bin/ditto", [source.path, app.path])
         return app
     }
     public func version(of app: URL) throws -> UpdateVersion {
