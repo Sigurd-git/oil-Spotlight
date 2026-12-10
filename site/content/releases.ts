@@ -9,6 +9,13 @@ export const changelogTitle = { zh: '更新日志', en: 'Changelog' };
 // The single source for the website and the packaged update manifest.
 export const releases: Release[] = [
   {
+    version: '1.8.7', date: '2026-12-10',
+    notes: {
+      zh: ['截图蒙层出现更快：冻结画面和暗色遮罩改由 GPU 合成，多块显示器并行截取。按下快捷键后蒙层几乎立即出现，拖动选区也更流畅。'],
+      en: ['The capture overlay appears much sooner: the frozen screen and dimming mask are now composited on the GPU, and multiple displays are captured in parallel. The overlay shows up almost immediately after the shortcut, and dragging a selection is smoother.'],
+    },
+  },
+  {
     version: '1.8.6', date: '2026-12-09',
     notes: {
       zh: ['Codex 对话历史的增量刷新改用索引查询。没有新内容或只有少量更新时，刷新更快；首次导入和旧版 Codex 数据库仍按原方式读取。'],
