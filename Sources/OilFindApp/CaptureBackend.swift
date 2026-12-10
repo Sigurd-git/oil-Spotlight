@@ -111,12 +111,21 @@ final class ScreenCaptureBackend: NSObject, CaptureBackend, SCStreamOutput, SCSt
                 var images: [CGDirectDisplayID: CGImage] = [:]
                 guard !displayValues.isEmpty else { throw CaptureFailure.invalidImage }
                 if freezingDisplays {
-                    for (display, geometry) in zip(content.displays, displayValues) {
+                    let requests = try zip(content.displays, displayValues).map { display, geometry in
                         let config = configuration(rect: CGRect(origin: .zero, size: geometry.frame.size), scale: geometry.scale)
                         guard CaptureRaster.accepts(width: config.width, height: config.height) else { throw CaptureFailure.capacity }
                         let filter = displayFilter(display, content: content)
                         if #available(macOS 14.2, *) { filter.includeMenuBar = true }
-                        images[geometry.id] = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+                        return (geometry.id, filter, config)
+                    }
+                    // Capture displays concurrently so freezing waits for the slowest display, not their sum.
+                    images = try await withThrowingTaskGroup(of: (CGDirectDisplayID, CGImage).self) { group in
+                        for (id, filter, config) in requests {
+                            group.addTask { (id, try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)) }
+                        }
+                        var frozen: [CGDirectDisplayID: CGImage] = [:]
+                        for try await (id, image) in group { frozen[id] = image }
+                        return frozen
                     }
                 }
                 let catalog = CaptureCatalog(displays: displayValues, windows: windows, frozenDisplays: images)

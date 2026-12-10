@@ -150,7 +150,7 @@ final class CaptureOverlayController {
     func drag(with event: NSEvent) {
         if markup?.stroke != nil, let rect = selectedRect {
             markup?.updateStroke(to: markupPoint(for: event, in: rect))
-            for view in views { view.markup = markup; view.needsDisplay = true }
+            for view in views { view.markup = markup }
         } else {
             move(with: event)
         }
@@ -263,7 +263,6 @@ final class CaptureOverlayController {
                 view.showMarkupToolbar(false)
                 view.showControls(showsControls)
             }
-            view.needsDisplay = true
         }
     }
     var visibleWindowIDs: Set<CGWindowID> {
@@ -286,9 +285,28 @@ final class CaptureOverlayController {
 }
 private final class CaptureOverlayView: NSView {
     weak var controller: CaptureOverlayController?
-    var frozenImage: CGImage?
-    var selection: CGRect?, label = L10n.text("capture.overlay.hint")
-    var markup: CaptureMarkup?
+    var frozenImage: CGImage? {
+        didSet { backdrop.frozenImage = frozenImage }
+    }
+    var selection: CGRect? {
+        didSet {
+            guard selection != oldValue else { return }
+            backdrop.selection = selection
+            invalidateDecorations(around: oldValue); invalidateDecorations(around: selection)
+        }
+    }
+    var label = L10n.text("capture.overlay.hint") {
+        didSet {
+            guard label != oldValue else { return }
+            decorations.setNeedsDisplay(Self.labelFrame(oldValue)); decorations.setNeedsDisplay(Self.labelFrame(label))
+        }
+    }
+    var markup: CaptureMarkup? {
+        didSet { invalidateDecorations(around: selection) }
+    }
+    // Full-screen pixels are composited by Core Animation; only small decorations are drawn on the CPU.
+    private let backdrop: CaptureOverlayBackdropView
+    private let decorations: CaptureOverlayDecorationView
     private var controls: CaptureSelectionControls?
     private var markupToolbar: CaptureMarkupToolbar?
     private var textField: NSTextField?
@@ -298,6 +316,15 @@ private final class CaptureOverlayView: NSView {
     var hasMarkedText: Bool { (textField?.currentEditor() as? NSTextView)?.hasMarkedText() == true }
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override init(frame frameRect: NSRect) {
+        backdrop = CaptureOverlayBackdropView(frame: CGRect(origin: .zero, size: frameRect.size))
+        decorations = CaptureOverlayDecorationView(frame: CGRect(origin: .zero, size: frameRect.size))
+        super.init(frame: frameRect)
+        wantsLayer = true
+        decorations.draws = { [weak self] context in self?.drawDecorations(in: context) }
+        addSubview(backdrop); addSubview(decorations)
+    }
+    required init?(coder: NSCoder) { nil }
     override func keyDown(with event: NSEvent) {
         if controller?.handleKey(event) != true { super.keyDown(with: event) }
     }
@@ -385,22 +412,16 @@ private final class CaptureOverlayView: NSView {
     }
     override func mouseDragged(with event: NSEvent) { controller?.drag(with: event) }
     override func mouseUp(with event: NSEvent) { controller?.up(with: event) }
-    override func draw(_ dirtyRect: NSRect) {
-        guard let context = NSGraphicsContext.current?.cgContext else { return }
-        if let frozenImage { context.draw(frozenImage, in: bounds) }
-        NSColor.black.withAlphaComponent(0.22).setFill(); bounds.fill()
+    private static let labelAttributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 16, weight: .medium), .foregroundColor: NSColor.white, .backgroundColor: NSColor.black.withAlphaComponent(0.7)]
+    private static func labelFrame(_ text: String) -> CGRect {
+        CGRect(origin: CGPoint(x: 24, y: 24), size: (text as NSString).size(withAttributes: labelAttributes)).insetBy(dx: -2, dy: -2)
+    }
+    private func invalidateDecorations(around rect: CGRect?) {
+        // The 2 pt selection stroke straddles the selection edge.
+        if let rect { decorations.setNeedsDisplay(rect.insetBy(dx: -4, dy: -4)) }
+    }
+    private func drawDecorations(in context: CGContext) {
         if let selection {
-            context.saveGState()
-            context.clip(to: selection)
-            context.setBlendMode(.copy)
-            if let frozenImage {
-                context.draw(frozenImage, in: bounds)
-            } else {
-                // Keep nonzero alpha so live scrolling selection receives mouse events.
-                context.setFillColor(NSColor.black.withAlphaComponent(0.02).cgColor)
-                context.fill(selection)
-            }
-            context.restoreGState()
             if let markup {
                 context.saveGState()
                 context.clip(to: selection)
@@ -416,8 +437,76 @@ private final class CaptureOverlayView: NSView {
             }
             NSColor.controlAccentColor.setStroke(); let path = NSBezierPath(rect: selection); path.lineWidth = 2; path.stroke()
         }
-        let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 16, weight: .medium), .foregroundColor: NSColor.white, .backgroundColor: NSColor.black.withAlphaComponent(0.7)]
-        (label as NSString).draw(at: CGPoint(x: 24, y: 24), withAttributes: attributes)
+        (label as NSString).draw(at: CGPoint(x: 24, y: 24), withAttributes: Self.labelAttributes)
+    }
+}
+
+/// Shows the frozen screen and dimming through layers, so presenting the overlay
+/// does not rasterize full-screen alpha fills on the main thread.
+private final class CaptureOverlayBackdropView: NSView {
+    static let dimColor = NSColor.black.withAlphaComponent(0.22)
+    // Keep nonzero alpha so live scrolling selection receives mouse events.
+    static let surfaceColor = NSColor.black.withAlphaComponent(0.02)
+    var frozenImage: CGImage? { didSet { needsDisplay = true } }
+    var selection: CGRect? { didSet { if selection != oldValue { needsDisplay = true } } }
+    private let frozenLayer = CALayer(), dimLayer = CAShapeLayer(), surfaceLayer = CALayer()
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        autoresizingMask = [.width, .height]
+        wantsLayer = true
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
+        frozenLayer.contentsGravity = .resize
+        dimLayer.fillRule = .evenOdd
+        dimLayer.fillColor = Self.dimColor.cgColor
+        surfaceLayer.backgroundColor = Self.surfaceColor.cgColor
+        for sublayer in [frozenLayer, dimLayer, surfaceLayer] {
+            sublayer.actions = ["contents": NSNull(), "path": NSNull(), "bounds": NSNull(), "position": NSNull(), "hidden": NSNull()]
+            layer?.addSublayer(sublayer)
+        }
+    }
+    required init?(coder: NSCoder) { nil }
+    override var wantsUpdateLayer: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    private var hole: CGRect? {
+        guard let selection else { return nil }
+        let visible = selection.intersection(bounds)
+        return visible.isNull || visible.isEmpty ? nil : visible
+    }
+    override func updateLayer() {
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        frozenLayer.frame = bounds; frozenLayer.contents = frozenImage; frozenLayer.isHidden = frozenImage == nil
+        let path = CGMutablePath(); path.addRect(bounds)
+        if let hole { path.addRect(hole) }
+        dimLayer.frame = bounds; dimLayer.path = path
+        surfaceLayer.frame = hole ?? .zero; surfaceLayer.isHidden = frozenImage != nil || hole == nil
+        CATransaction.commit()
+    }
+    // AppKit still uses drawing for cacheDisplay snapshots and printing.
+    override func draw(_ dirtyRect: NSRect) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        if let frozenImage { context.draw(frozenImage, in: bounds) }
+        Self.dimColor.setFill(); bounds.fill()
+        guard let hole else { return }
+        context.saveGState(); context.clip(to: hole); context.setBlendMode(.copy)
+        if let frozenImage { context.draw(frozenImage, in: bounds) } else { context.setFillColor(Self.surfaceColor.cgColor); context.fill(hole) }
+        context.restoreGState()
+    }
+}
+
+/// Draws the selection stroke, markup and hint above the backdrop.
+private final class CaptureOverlayDecorationView: NSView {
+    var draws: ((CGContext) -> Void)?
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        autoresizingMask = [.width, .height]
+        wantsLayer = true
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
+    }
+    required init?(coder: NSCoder) { nil }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func draw(_ dirtyRect: NSRect) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        draws?(context)
     }
 }
 
